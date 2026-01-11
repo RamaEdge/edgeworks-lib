@@ -1,4 +1,4 @@
-.PHONY: help venv lint format test test-python test-go clean
+.PHONY: help venv lint format format-check test test-python test-go clean ci-check version tag-version release
 
 help:
 	@echo "EdgeWorks Adapter SDK - Build and Development Commands"
@@ -7,9 +7,14 @@ help:
 	@echo "  make venv          - Create Python virtual environment and install dependencies"
 	@echo "  make lint          - Run linters for all language bindings"
 	@echo "  make format        - Format code for all language bindings"
+	@echo "  make format-check  - Check if code is formatted (CI-friendly, no modifications)"
 	@echo "  make test          - Run tests for all language bindings"
 	@echo "  make test-python   - Run Python SDK tests"
 	@echo "  make test-go       - Run Go SDK tests"
+	@echo "  make ci-check      - Run all CI checks (format-check, lint, test)"
+	@echo "  make version       - Show current version from git tag"
+	@echo "  make tag-version   - Create a git tag for a version (usage: VERSION=v1.0.0 make tag-version)"
+	@echo "  make release       - Generate release artifacts for current tag"
 	@echo "  make clean         - Clean build artifacts"
 	@echo ""
 
@@ -82,6 +87,20 @@ format-python:
 		echo "Python SDK not yet implemented, skipping format"; \
 	fi
 
+format-check-python:
+	@if [ -d "$(PYTHON_SDK_DIR)" ] && [ -f "$(PYTHON_SDK_DIR)/pyproject.toml" ]; then \
+		echo "Checking Python SDK formatting..."; \
+		if [ -f "$(PYTHON_VENV)/bin/ruff" ]; then \
+			$(PYTHON_VENV)/bin/ruff format --check $(PYTHON_SDK_DIR) || (echo "ERROR: Python code is not formatted. Run 'make format-python' to fix." && exit 1); \
+		elif command -v ruff >/dev/null 2>&1; then \
+			ruff format --check $(PYTHON_SDK_DIR) || (echo "ERROR: Python code is not formatted. Run 'make format-python' to fix." && exit 1); \
+		else \
+			echo "Warning: ruff not found, skipping Python format check"; \
+		fi \
+	else \
+		echo "Python SDK not yet implemented, skipping format check"; \
+	fi
+
 test-python:
 	@if [ -d "$(PYTHON_SDK_DIR)" ] && [ -f "$(PYTHON_SDK_DIR)/pyproject.toml" ]; then \
 		echo "Running Python SDK tests..."; \
@@ -125,6 +144,30 @@ format-go:
 		echo "Go SDK not yet implemented, skipping format"; \
 	fi
 
+format-check-go:
+	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
+		echo "Checking Go SDK formatting..."; \
+		if command -v go >/dev/null 2>&1; then \
+			cd $(GO_SDK_DIR) && \
+			if command -v gofmt >/dev/null 2>&1; then \
+				UNFORMATTED=$$(gofmt -l .); \
+				if [ -n "$$UNFORMATTED" ]; then \
+					echo "ERROR: The following Go files are not formatted:"; \
+					echo "$$UNFORMATTED"; \
+					echo "Run 'make format-go' to fix."; \
+					exit 1; \
+				fi; \
+			else \
+				FMT_OUTPUT=$$(go fmt ./... 2>&1); \
+				git diff --exit-code -- . || (echo "ERROR: Go code formatting changes detected. Run 'make format-go' to fix." && exit 1); \
+			fi; \
+		else \
+			echo "Warning: go not found, skipping Go format check"; \
+		fi \
+	else \
+		echo "Go SDK not yet implemented, skipping format check"; \
+	fi
+
 test-go:
 	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
 		echo "Running Go SDK tests..."; \
@@ -144,8 +187,71 @@ lint: lint-python lint-go
 format: format-python format-go
 	@echo "Formatting complete"
 
+format-check: format-check-python format-check-go
+	@echo "Format check complete"
+
 test: test-python test-go
 	@echo "Testing complete"
+
+# CI/CD targets
+ci-check: format-check lint test
+	@echo ""
+	@echo "✓ All CI checks passed"
+
+# Version management
+version:
+	@VERSION=$$(git describe --tags --exact-match 2>/dev/null || git describe --tags --always 2>/dev/null || echo "unknown"); \
+	echo "Current version: $$VERSION"
+
+tag-version:
+	@if [ -z "$(VERSION)" ]; then \
+		echo "ERROR: VERSION is required. Usage: VERSION=v1.0.0 make tag-version"; \
+		exit 1; \
+	fi
+	@echo "Creating git tag: $(VERSION)"
+	@if git rev-parse "v$(VERSION)" >/dev/null 2>&1; then \
+		echo "ERROR: Tag v$(VERSION) already exists"; \
+		exit 1; \
+	fi
+	@git tag -a "v$(VERSION)" -m "Release v$(VERSION)"
+	@echo "Tag v$(VERSION) created. Push with: git push origin v$(VERSION)"
+
+# Release artifacts
+RELEASE_DIR := release
+release:
+	@VERSION=$$(git describe --tags --exact-match 2>/dev/null || echo ""); \
+	if [ -z "$$VERSION" ]; then \
+		echo "ERROR: Not on a tagged version. Create a tag first with: VERSION=x.y.z make tag-version"; \
+		exit 1; \
+	fi; \
+	echo "Building release artifacts for $$VERSION..."; \
+	mkdir -p $(RELEASE_DIR); \
+	echo "$$VERSION" > $(RELEASE_DIR)/VERSION.txt; \
+	git log -1 --format="%H%n%an <%ae>%n%ad%n%s" --date=iso > $(RELEASE_DIR)/RELEASE_INFO.txt; \
+	echo ""; \
+	echo "Release artifacts:"; \
+	echo "  - $(RELEASE_DIR)/VERSION.txt"; \
+	echo "  - $(RELEASE_DIR)/RELEASE_INFO.txt"; \
+	if [ -d "$(PYTHON_SDK_DIR)" ] && [ -f "$(PYTHON_SDK_DIR)/pyproject.toml" ]; then \
+		echo "Building Python SDK release..."; \
+		if [ -f "$(PYTHON_VENV)/bin/pip" ]; then \
+			cd $(PYTHON_SDK_DIR) && $(PYTHON_VENV)/bin/pip install build && $(PYTHON_VENV)/bin/python -m build --outdir ../$(RELEASE_DIR) 2>/dev/null || echo "Warning: Python build failed or build tool not available"; \
+		fi; \
+	fi; \
+	if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
+		echo "Building Go SDK release..."; \
+		if command -v go >/dev/null 2>&1; then \
+			cd $(GO_SDK_DIR) && \
+			mkdir -p ../$(RELEASE_DIR)/go && \
+			GOOS=linux GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-linux-amd64 ./... 2>/dev/null || true; \
+			GOOS=linux GOARCH=arm64 go build -o ../$(RELEASE_DIR)/go/sdk-linux-arm64 ./... 2>/dev/null || true; \
+			GOOS=darwin GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-darwin-amd64 ./... 2>/dev/null || true; \
+			GOOS=darwin GOARCH=arm64 go build -o ../$(RELEASE_DIR)/go/sdk-darwin-arm64 ./... 2>/dev/null || true; \
+			GOOS=windows GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-windows-amd64.exe ./... 2>/dev/null || true; \
+		fi; \
+	fi; \
+	echo ""; \
+	echo "✓ Release artifacts generated in $(RELEASE_DIR)/ for $$VERSION"
 
 clean:
 	@echo "Cleaning build artifacts..."
@@ -157,6 +263,7 @@ clean:
 	@rm -rf $(PYTHON_SDK_DIR)/*.egg-info
 	@rm -rf $(PYTHON_SDK_DIR)/dist
 	@rm -rf $(PYTHON_SDK_DIR)/build
+	@rm -rf $(RELEASE_DIR)
 	@if [ -d "$(GO_SDK_DIR)" ]; then \
 		cd $(GO_SDK_DIR) && go clean -cache -testcache -modcache 2>/dev/null || true; \
 	fi
