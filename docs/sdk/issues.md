@@ -39,9 +39,10 @@ This document lists the concrete engineering issues required to build the **Edge
   - Field definitions: `edge_id`, `device_id`, `adapter_id`, `interface`, `event_type`, `schema_version`, `observed_ts`, `payload`, `trace`
 - **Acceptance:** Schema validates sample events and is versioned.
 
-### SDK-1.2 Define idempotency model
+### SDK-1.2 Define idempotency model ✅
 - **Description:** Decide idempotency key rules (format, scope, TTL expectations).
 - **Acceptance:** Written contract + examples for retry scenarios.
+- **Status:** Complete. See [Idempotency Model](./idempotency.md) for specification.
 
 ### SDK-1.3 Define append result contract
 - **Description:** Standardize Journal response: `offset`, `ingested_ts`, `status`.

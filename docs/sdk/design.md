@@ -111,6 +111,8 @@ append(event, *, idempotency_key=None) -> AppendResult
 
 If `append()` returns success, the event **will not be lost**.
 
+**Idempotency:** The SDK supports idempotent appends via idempotency keys. See [Idempotency Model](./idempotency.md) for format, scope, TTL expectations, and retry scenarios.
+
 ---
 
 ### 2. Backpressure Contract
