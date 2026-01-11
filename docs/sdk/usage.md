@@ -11,6 +11,7 @@ This guide explains how to use the EdgeWorks Adapter SDK in your adapters to app
 - [Backpressure Handling](#backpressure-handling)
 - [Health Events](#health-events)
 - [HTTP Probes (Optional)](#http-probes-optional)
+- [Structured Logging](#structured-logging)
 - [Best Practices](#best-practices)
 - [Examples](#examples)
 
@@ -710,6 +711,152 @@ try:
         pass
 except KeyboardInterrupt:
     shutdown_handler(None, None)
+```
+
+---
+
+## Structured Logging
+
+The SDK provides structured logging with correlation IDs (edge_id, device_id, adapter_id) that are automatically included in log records where applicable. This enables better observability and log correlation across the EdgeWorks platform.
+
+### Automatic Correlation ID Extraction
+
+The SDK automatically extracts correlation IDs from events when appending, so logs include the relevant context:
+
+```python
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+
+# Create transport and client
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Append an event - correlation IDs are automatically extracted
+event = {
+    "edge_id": "edge-01",
+    "device_id": "device-123",
+    "adapter_id": "opcua-adapter",
+    "interface": "opcua",
+    "event_type": "telemetry",
+    "schema_version": "1.0",
+    "observed_ts": "2026-01-08T10:15:30.123Z",
+    "payload": {"temperature": 23.5}
+}
+
+# Logs from append() will include edge_id, device_id, adapter_id
+result = client.append(event)
+```
+
+### Setting Correlation IDs at Initialization
+
+You can also set correlation IDs when creating the client or transport, which will be used for all log records:
+
+```python
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+
+# Set correlation IDs at transport level
+transport = HTTPTransport(
+    url="https://journal:8080",
+    edge_id="edge-01",
+    adapter_id="opcua-adapter"
+)
+
+# Set correlation IDs at client level (overrides transport if both set)
+client = JournalClient(
+    transport=transport,
+    edge_id="edge-01",
+    device_id="device-123",
+    adapter_id="opcua-adapter"
+)
+```
+
+### Using Structured Logging in Your Adapter
+
+You can use the SDK's structured logging utilities directly in your adapter code:
+
+```python
+from edgeworks_sdk.helpers.logging import get_logger, extract_correlation_ids
+
+# Get a logger with correlation IDs
+logger = get_logger(__name__, edge_id="edge-01", adapter_id="opcua-adapter")
+logger.info("Adapter started")
+
+# Extract correlation IDs from an event
+event = {
+    "edge_id": "edge-01",
+    "device_id": "device-123",
+    "adapter_id": "opcua-adapter",
+    # ... other fields
+}
+
+correlation_ids = extract_correlation_ids(event)
+logger = get_logger(__name__, **correlation_ids)
+logger.info("Processing event")
+```
+
+### Log Format
+
+The SDK uses Python's standard logging module with the `extra` parameter to pass structured fields. Correlation IDs (edge_id, device_id, adapter_id) are passed via the `extra` parameter and will be included in log records when available.
+
+The application-level formatter (configured by adapters) handles JSON output. This matches the pattern used in EdgeWorks services, where structured fields are passed via `extra` and the formatter outputs JSON.
+
+Example log output (format depends on your formatter configuration):
+
+```json
+{
+  "timestamp": "2026-01-08T10:15:30.123456",
+  "level": "INFO",
+  "logger": "edgeworks_sdk.core.client",
+  "message": "Event appended successfully at offset 12345",
+  "edge_id": "edge-01",
+  "device_id": "device-123",
+  "adapter_id": "opcua-adapter"
+}
+```
+
+Correlation IDs (edge_id, device_id, adapter_id) are only included when available. If not present, they are omitted from the log record.
+
+### Configuring Log Output
+
+Configure your logging formatter at the application level to output structured JSON. The SDK passes correlation IDs via the `extra` parameter, which your formatter can access and include in the output.
+
+Example configuration:
+
+```python
+import json
+import logging
+from datetime import datetime
+
+class JSONFormatter(logging.Formatter):
+    def format(self, record):
+        log_data = {
+            "timestamp": datetime.utcnow().isoformat() + "Z",
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        # Add correlation IDs from extra if present
+        if hasattr(record, "edge_id") and record.edge_id:
+            log_data["edge_id"] = record.edge_id
+        if hasattr(record, "device_id") and record.device_id:
+            log_data["device_id"] = record.device_id
+        if hasattr(record, "adapter_id") and record.adapter_id:
+            log_data["adapter_id"] = record.adapter_id
+        # Add any other extra fields
+        for key, value in getattr(record, "__dict__", {}).items():
+            if key not in ["name", "msg", "args", "created", "filename", "funcName",
+                          "levelname", "levelno", "lineno", "module", "msecs", "message",
+                          "pathname", "process", "processName", "relativeCreated", "thread",
+                          "threadName", "exc_info", "exc_text", "stack_info"]:
+                log_data[key] = value
+        return json.dumps(log_data)
+
+# Configure root logger
+handler = logging.StreamHandler()
+handler.setFormatter(JSONFormatter())
+logging.root.addHandler(handler)
+logging.root.setLevel(logging.INFO)
 ```
 
 ---

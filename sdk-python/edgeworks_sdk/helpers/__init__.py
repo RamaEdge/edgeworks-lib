@@ -6,6 +6,11 @@ from edgeworks_sdk.helpers.health_taxonomy import (
     HealthState,
     get_state_for_reason,
 )
+from edgeworks_sdk.helpers.logging import (
+    CorrelationLoggerAdapter,
+    extract_correlation_ids,
+    get_logger,
+)
 from edgeworks_sdk.helpers.throttle import (
     get_throttle_delay,
     should_pause,
@@ -29,4 +34,7 @@ __all__ = [
     "throttle_polling",
     "wait_for_ready",
     "ProbesServer",
+    "get_logger",
+    "extract_correlation_ids",
+    "CorrelationLoggerAdapter",
 ]

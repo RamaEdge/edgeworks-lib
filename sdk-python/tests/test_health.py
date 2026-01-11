@@ -31,12 +31,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             result = emit_health_event(
@@ -74,12 +70,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -107,12 +99,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -141,12 +129,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -177,12 +161,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -265,9 +245,11 @@ class TestEmitHealthEvent:
             # Advance time by the sleep duration
             time_counter[0] += duration
 
-        with patch("time.sleep", side_effect=mock_sleep), patch(
-            "time.time", side_effect=mock_time
-        ), pytest.raises(BackpressureError) as exc_info:
+        with (
+            patch("time.sleep", side_effect=mock_sleep),
+            patch("time.time", side_effect=mock_time),
+            pytest.raises(BackpressureError) as exc_info,
+        ):
             emit_health_event(
                 client,
                 edge_id="edge-01",
@@ -278,9 +260,8 @@ class TestEmitHealthEvent:
                 reason="journal_unavailable",
             )
 
-        assert (
-            "max_block_time" in str(exc_info.value)
-            or "Journal unavailable" in str(exc_info.value)
+        assert "max_block_time" in str(exc_info.value) or "Journal unavailable" in str(
+            exc_info.value
         )
 
     def test_emit_health_event_uses_current_timestamp(self):
@@ -324,12 +305,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -368,12 +345,8 @@ class TestEmitHealthEvent:
 
         from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             result = emit_health_event(
@@ -404,12 +377,8 @@ class TestEmitHealthEvent:
 
         from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             emit_health_event(
@@ -437,12 +406,8 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        with patch("time.sleep"), patch(
-            "edgeworks_sdk.helpers.health.datetime"
-        ) as mock_datetime:
-            mock_datetime.now.return_value = datetime(
-                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
-            )
+        with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
+            mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
 
             # Test legacy string values

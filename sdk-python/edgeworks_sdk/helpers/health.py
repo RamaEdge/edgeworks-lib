@@ -9,15 +9,17 @@ For standardized health states and reasons, use the health taxonomy:
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from edgeworks_sdk.core.client import JournalClient
 from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
 from edgeworks_sdk.models.append_result import AppendResult
 
+if TYPE_CHECKING:
+    from edgeworks_sdk.core.client import JournalClient
+
 
 def emit_health_event(
-    client: JournalClient,
+    client: "JournalClient",
     *,
     edge_id: str,
     device_id: str,

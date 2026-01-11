@@ -5,6 +5,7 @@ subscriptions based on the current backpressure state of the Event Journal.
 """
 
 import time
+from typing import TYPE_CHECKING
 
 from edgeworks_sdk.config import (
     DEFAULT_THROTTLE_DELAY_BACKPRESSURE,
@@ -12,9 +13,11 @@ from edgeworks_sdk.config import (
     DEFAULT_THROTTLE_DELAY_OK,
     DEFAULT_THROTTLE_DELAY_UNAVAILABLE,
 )
-from edgeworks_sdk.core.client import JournalClient
 from edgeworks_sdk.core.exceptions import TransientError, TransportError
 from edgeworks_sdk.models.backpressure import BackpressureState
+
+if TYPE_CHECKING:
+    from edgeworks_sdk.core.client import JournalClient
 
 
 def get_throttle_delay(
@@ -91,7 +94,7 @@ def should_pause(state: BackpressureState) -> bool:
 
 
 def throttle_polling(
-    client: JournalClient,
+    client: "JournalClient",
     *,
     delay_ok: float = DEFAULT_THROTTLE_DELAY_OK,
     delay_backpressure: float = DEFAULT_THROTTLE_DELAY_BACKPRESSURE,
@@ -145,7 +148,7 @@ def throttle_polling(
 
 
 def wait_for_ready(
-    client: JournalClient,
+    client: "JournalClient",
     *,
     check_interval: float = 1.0,
     timeout: float | None = None,

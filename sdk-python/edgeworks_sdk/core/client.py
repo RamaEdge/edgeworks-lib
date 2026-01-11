@@ -16,6 +16,7 @@ from edgeworks_sdk.config import (
 )
 from edgeworks_sdk.core.exceptions import BackpressureError, TransientError
 from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.helpers.logging import extract_correlation_ids, get_logger
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
 
@@ -58,6 +59,9 @@ class JournalClient:
         max_retries: int = DEFAULT_MAX_RETRIES,
         max_block_time: float = DEFAULT_MAX_BLOCK_TIME,
         block_retry_interval: float = DEFAULT_BLOCK_RETRY_INTERVAL,
+        edge_id: str | None = None,
+        device_id: str | None = None,
+        adapter_id: str | None = None,
     ):
         """Initialize the Journal client.
 
@@ -71,6 +75,9 @@ class JournalClient:
                 active. Defaults to DEFAULT_MAX_BLOCK_TIME.
             block_retry_interval: Interval in seconds between backpressure state
                 checks when blocking. Defaults to DEFAULT_BLOCK_RETRY_INTERVAL.
+            edge_id: Optional edge ID to include in log records.
+            device_id: Optional device ID to include in log records.
+            adapter_id: Optional adapter ID to include in log records.
 
         See docs/sdk/usage.md for detailed usage examples and configuration guidance.
         """
@@ -78,10 +85,11 @@ class JournalClient:
         self._max_retries = max_retries
         self._max_block_time = max_block_time
         self._block_retry_interval = block_retry_interval
+        self._logger = get_logger(
+            __name__, edge_id=edge_id, device_id=device_id, adapter_id=adapter_id
+        )
 
-    def append(
-        self, event: dict[str, Any], *, idempotency_key: str | None = None
-    ) -> AppendResult:
+    def append(self, event: dict[str, Any], *, idempotency_key: str | None = None) -> AppendResult:
         """Append an event to the Event Journal.
 
         This method implements strict semantics with blocking behavior rules:
@@ -122,6 +130,21 @@ class JournalClient:
                 the Journal has been unavailable or under pressure for too long.
             TransportError: For other transport-level failures (fallback).
         """
+        # Extract correlation IDs from event for logging
+        correlation_ids = extract_correlation_ids(event)
+        logger = get_logger(
+            __name__,
+            edge_id=correlation_ids.get("edge_id")
+            if correlation_ids.get("edge_id") is not None
+            else self._logger.edge_id,
+            device_id=correlation_ids.get("device_id")
+            if correlation_ids.get("device_id") is not None
+            else self._logger.device_id,
+            adapter_id=correlation_ids.get("adapter_id")
+            if correlation_ids.get("adapter_id") is not None
+            else self._logger.adapter_id,
+        )
+
         # Check backpressure state and block if necessary
         start_time = time.time()
         while True:
@@ -133,11 +156,19 @@ class JournalClient:
                 # Backpressure is active, check if we should continue blocking
                 elapsed = time.time() - start_time
                 if elapsed >= self._max_block_time:
+                    logger.warning(
+                        f"Journal backpressure persisted for {elapsed:.1f}s "
+                        f"(max_block_time={self._max_block_time}s). State: {state.value}"
+                    )
                     raise BackpressureError(
                         f"Journal backpressure persisted for {elapsed:.1f}s "
                         f"(max_block_time={self._max_block_time}s). "
                         f"State: {state.value}"
                     )
+                logger.debug(
+                    f"Backpressure active ({state.value}), "
+                    f"blocking for {self._block_retry_interval}s"
+                )
                 # Block and retry after interval
                 time.sleep(self._block_retry_interval)
             except TransientError:
@@ -152,17 +183,26 @@ class JournalClient:
 
         while True:
             try:
-                return self._transport.append(event, idempotency_key=idempotency_key)
+                result = self._transport.append(event, idempotency_key=idempotency_key)
+                logger.debug(f"Event appended successfully at offset {result.offset}")
+                return result
             except BackpressureError as e:
                 # Backpressure detected during append (state may have changed)
                 # Block and retry until max_block_time is reached
                 elapsed = time.time() - append_start_time
                 if elapsed >= self._max_block_time:
+                    logger.error(
+                        f"Journal backpressure persisted for {elapsed:.1f}s "
+                        f"(max_block_time={self._max_block_time}s). Original error: {e}"
+                    )
                     raise BackpressureError(
                         f"Journal backpressure persisted for {elapsed:.1f}s "
                         f"(max_block_time={self._max_block_time}s). "
                         f"Original error: {e}"
                     ) from e
+                logger.debug(
+                    f"Backpressure during append, blocking for {self._block_retry_interval}s"
+                )
                 # Block and retry after interval
                 time.sleep(self._block_retry_interval)
                 # Continue to retry (backpressure blocking is not bounded by max_retries)
@@ -173,11 +213,16 @@ class JournalClient:
                 if attempt < self._max_retries:
                     # Simple exponential backoff: 1s, 2s, 4s, ...
                     backoff_seconds = BACKOFF_BASE**attempt
+                    logger.debug(
+                        f"Transient error on attempt {attempt + 1}/{self._max_retries + 1}, "
+                        f"retrying after {backoff_seconds}s: {e}"
+                    )
                     time.sleep(backoff_seconds)
                     attempt += 1
                     # Continue to next retry attempt with same idempotency key
                     continue
                 # All retries exhausted, raise the last error
+                logger.error(f"All retry attempts exhausted: {e}")
                 raise
 
         # This should never be reached, but type checker needs it

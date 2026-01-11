@@ -32,9 +32,7 @@ class JournalTransport(ABC):
     """
 
     @abstractmethod
-    def append(
-        self, event: dict[str, Any], *, idempotency_key: str | None = None
-    ) -> AppendResult:
+    def append(self, event: dict[str, Any], *, idempotency_key: str | None = None) -> AppendResult:
         """Append an event to the Event Journal.
 
         Args:

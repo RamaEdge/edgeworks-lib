@@ -8,15 +8,13 @@ independently of the main adapter logic.
 """
 
 import http.server
-import logging
 import socketserver
 import threading
 from collections.abc import Callable
 
 from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.helpers.logging import CorrelationLoggerAdapter, get_logger
 from edgeworks_sdk.models.backpressure import BackpressureState
-
-logger = logging.getLogger(__name__)
 
 
 class ProbesHandler(http.server.SimpleHTTPRequestHandler):
@@ -27,6 +25,7 @@ class ProbesHandler(http.server.SimpleHTTPRequestHandler):
         *args,
         health_check: Callable[[], bool] | None = None,
         ready_check: Callable[[], bool] | None = None,
+        logger: CorrelationLoggerAdapter | None = None,
         **kwargs,
     ):
         """Initialize the probes handler.
@@ -36,9 +35,11 @@ class ProbesHandler(http.server.SimpleHTTPRequestHandler):
                 If None, always returns healthy.
             ready_check: Optional function that returns True if ready.
                 If None, always returns ready.
+            logger: Optional logger instance to use. If None, creates a new one.
         """
         self._health_check = health_check or (lambda: True)
         self._ready_check = ready_check or (lambda: True)
+        self._logger = logger or get_logger(__name__)
         super().__init__(*args, **kwargs)
 
     def do_GET(self):
@@ -58,7 +59,7 @@ class ProbesHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 self._send_response(503, "Service Unavailable")
         except Exception as e:
-            logger.error(f"Health check failed: {e}", exc_info=True)
+            self._logger.error(f"Health check failed: {e}", exc_info=True)
             self._send_response(503, "Service Unavailable")
 
     def _handle_ready(self):
@@ -69,7 +70,7 @@ class ProbesHandler(http.server.SimpleHTTPRequestHandler):
             else:
                 self._send_response(503, "Service Unavailable")
         except Exception as e:
-            logger.error(f"Readiness check failed: {e}", exc_info=True)
+            self._logger.error(f"Readiness check failed: {e}", exc_info=True)
             self._send_response(503, "Service Unavailable")
 
     def _send_response(self, status_code: int, message: str):
@@ -81,7 +82,7 @@ class ProbesHandler(http.server.SimpleHTTPRequestHandler):
 
     def log_message(self, format, *args):
         """Override to use logger instead of stderr."""
-        logger.debug(f"{self.address_string()} - {format % args}")
+        self._logger.debug(f"{self.address_string()} - {format % args}")
 
 
 class ProbesServer:
@@ -121,6 +122,9 @@ class ProbesServer:
         host: str = "0.0.0.0",
         health_check: Callable[[], bool] | None = None,
         ready_check: Callable[[], bool] | None = None,
+        edge_id: str | None = None,
+        device_id: str | None = None,
+        adapter_id: str | None = None,
     ):
         """Initialize the probes server.
 
@@ -134,6 +138,9 @@ class ProbesServer:
             ready_check: Optional custom readiness check function.
                 If None and client is provided, checks backpressure state.
                 If None and client is not provided, always returns ready.
+            edge_id: Optional edge ID to include in log records.
+            device_id: Optional device ID to include in log records.
+            adapter_id: Optional adapter ID to include in log records.
         """
         self._client = client
         self._port = port
@@ -143,6 +150,9 @@ class ProbesServer:
         self._server: socketserver.TCPServer | None = None
         self._thread: threading.Thread | None = None
         self._running = False
+        self._logger = get_logger(
+            __name__, edge_id=edge_id, device_id=device_id, adapter_id=adapter_id
+        )
 
     def _create_ready_check(self) -> Callable[[], bool]:
         """Create readiness check function."""
@@ -156,7 +166,7 @@ class ProbesServer:
                     state = self._client.get_backpressure_state()
                     return state == BackpressureState.OK
                 except Exception as e:
-                    logger.warning(f"Readiness check failed: {e}")
+                    self._logger.warning(f"Readiness check failed: {e}")
                     return False
 
             return check_ready
@@ -167,7 +177,7 @@ class ProbesServer:
     def start(self):
         """Start the probes server in a separate thread."""
         if self._running:
-            logger.warning("Probes server is already running")
+            self._logger.warning("Probes server is already running")
             return
 
         def handler_factory(*args, **kwargs):
@@ -175,40 +185,39 @@ class ProbesServer:
                 *args,
                 health_check=self._health_check,
                 ready_check=self._create_ready_check(),
+                logger=self._logger,
                 **kwargs,
             )
 
         try:
-            self._server = socketserver.TCPServer(
-                (self._host, self._port), handler_factory
-            )
+            self._server = socketserver.TCPServer((self._host, self._port), handler_factory)
             self._server.allow_reuse_address = True
         except OSError as e:
-            logger.error(f"Failed to start probes server on {self._host}:{self._port}: {e}")
+            self._logger.error(f"Failed to start probes server on {self._host}:{self._port}: {e}")
             raise
 
         def run_server():
-            logger.info(f"Starting probes server on {self._host}:{self._port}")
+            self._logger.info(f"Starting probes server on {self._host}:{self._port}")
             self._running = True
             try:
                 self._server.serve_forever()
             except Exception as e:
-                logger.error(f"Probes server error: {e}", exc_info=True)
+                self._logger.error(f"Probes server error: {e}", exc_info=True)
             finally:
                 self._running = False
 
         self._thread = threading.Thread(target=run_server, daemon=True)
         self._thread.start()
-        logger.info("Probes server started")
+        self._logger.info("Probes server started")
 
     def stop(self):
         """Stop the probes server."""
         if not self._running:
-            logger.warning("Probes server is not running")
+            self._logger.warning("Probes server is not running")
             return
 
         if self._server:
-            logger.info("Stopping probes server")
+            self._logger.info("Stopping probes server")
             self._server.shutdown()
             self._server.server_close()
             self._server = None
@@ -218,7 +227,7 @@ class ProbesServer:
             self._thread = None
 
         self._running = False
-        logger.info("Probes server stopped")
+        self._logger.info("Probes server stopped")
 
     def is_running(self) -> bool:
         """Check if the probes server is running."""

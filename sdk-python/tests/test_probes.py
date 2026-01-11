@@ -104,6 +104,7 @@ class TestProbesHandler:
     def test_healthz_handles_exception(self):
         """Test /healthz endpoint handles exceptions gracefully."""
         with patch("edgeworks_sdk.helpers.probes.http.server.SimpleHTTPRequestHandler.__init__"):
+
             def failing_check():
                 raise Exception("Test error")
 
@@ -127,6 +128,7 @@ class TestProbesHandler:
     def test_readyz_handles_exception(self):
         """Test /readyz endpoint handles exceptions gracefully."""
         with patch("edgeworks_sdk.helpers.probes.http.server.SimpleHTTPRequestHandler.__init__"):
+
             def failing_check():
                 raise Exception("Test error")
 
@@ -192,15 +194,14 @@ class TestProbesServer:
 
     def test_init_with_custom_checks(self):
         """Test ProbesServer initialization with custom check functions."""
+
         def health_check():
             return True
 
         def ready_check():
             return True
 
-        server = ProbesServer(
-            health_check=health_check, ready_check=ready_check, port=8080
-        )
+        server = ProbesServer(health_check=health_check, ready_check=ready_check, port=8080)
         assert server._health_check == health_check
         assert server._ready_check == ready_check
 
@@ -278,6 +279,7 @@ class TestProbesServer:
 
     def test_ready_check_custom_function(self):
         """Test readiness check with custom function."""
+
         def custom_check():
             return False
 

@@ -290,9 +290,7 @@ class TestJournalClient:
 
         mock_transport = Mock(spec=JournalTransport)
         # Always return backpressure
-        mock_transport.get_backpressure_state.return_value = (
-            BackpressureState.DISK_PRESSURE
-        )
+        mock_transport.get_backpressure_state.return_value = BackpressureState.DISK_PRESSURE
 
         # Use a counter to simulate time advancing
         # Start at 0, advance by block_retry_interval each sleep, then jump to 301
@@ -310,9 +308,7 @@ class TestJournalClient:
             # Advance time by the sleep duration
             time_counter[0] += duration
 
-        with patch("time.sleep", side_effect=mock_sleep), patch(
-            "time.time", side_effect=mock_time
-        ):
+        with patch("time.sleep", side_effect=mock_sleep), patch("time.time", side_effect=mock_time):
             client = JournalClient(
                 transport=mock_transport, max_block_time=300.0, block_retry_interval=0.1
             )
@@ -395,9 +391,7 @@ class TestJournalClient:
             # Advance time by the sleep duration
             time_counter[0] += duration
 
-        with patch("time.sleep", side_effect=mock_sleep), patch(
-            "time.time", side_effect=mock_time
-        ):
+        with patch("time.sleep", side_effect=mock_sleep), patch("time.time", side_effect=mock_time):
             client = JournalClient(
                 transport=mock_transport, max_block_time=300.0, block_retry_interval=0.1
             )
@@ -485,9 +479,7 @@ class TestJournalClient:
 
         mock_transport = Mock(spec=JournalTransport)
         # Can't query backpressure state (transient error), but append succeeds
-        mock_transport.get_backpressure_state.side_effect = TransientError(
-            "Connection failed"
-        )
+        mock_transport.get_backpressure_state.side_effect = TransientError("Connection failed")
         mock_transport.append.return_value = expected_result
 
         client = JournalClient(transport=mock_transport)

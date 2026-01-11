@@ -34,6 +34,7 @@ class TestJournalTransport:
 
             def get_backpressure_state(self):
                 from edgeworks_sdk.backpressure import BackpressureState
+
                 return BackpressureState.OK
 
         transport = MockTransport()

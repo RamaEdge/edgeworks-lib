@@ -1,6 +1,5 @@
 """Tests for health taxonomy module."""
 
-
 from edgeworks_sdk.helpers.health_taxonomy import (
     REASON_TO_STATE,
     HealthReason,
@@ -68,44 +67,24 @@ class TestReasonToStateMapping:
 
     def test_degraded_reasons_mapped_to_degraded_state(self):
         """Test that DEGRADED reasons map to DEGRADED state."""
-        assert (
-            REASON_TO_STATE[HealthReason.JOURNAL_UNAVAILABLE] == HealthState.DEGRADED
-        )
+        assert REASON_TO_STATE[HealthReason.JOURNAL_UNAVAILABLE] == HealthState.DEGRADED
         assert REASON_TO_STATE[HealthReason.DISK_PRESSURE] == HealthState.DEGRADED
-        assert (
-            REASON_TO_STATE[HealthReason.BACKPRESSURE_ACTIVE] == HealthState.DEGRADED
-        )
-        assert (
-            REASON_TO_STATE[HealthReason.DEVICE_CONNECTION_DEGRADED]
-            == HealthState.DEGRADED
-        )
-        assert (
-            REASON_TO_STATE[HealthReason.PARTIAL_FUNCTIONALITY]
-            == HealthState.DEGRADED
-        )
+        assert REASON_TO_STATE[HealthReason.BACKPRESSURE_ACTIVE] == HealthState.DEGRADED
+        assert REASON_TO_STATE[HealthReason.DEVICE_CONNECTION_DEGRADED] == HealthState.DEGRADED
+        assert REASON_TO_STATE[HealthReason.PARTIAL_FUNCTIONALITY] == HealthState.DEGRADED
         assert REASON_TO_STATE[HealthReason.HIGH_LATENCY] == HealthState.DEGRADED
 
     def test_paused_reasons_mapped_to_paused_state(self):
         """Test that PAUSED reasons map to PAUSED state."""
-        assert (
-            REASON_TO_STATE[HealthReason.INTENTIONALLY_PAUSED] == HealthState.PAUSED
-        )
+        assert REASON_TO_STATE[HealthReason.INTENTIONALLY_PAUSED] == HealthState.PAUSED
         assert REASON_TO_STATE[HealthReason.MAINTENANCE_MODE] == HealthState.PAUSED
-        assert (
-            REASON_TO_STATE[HealthReason.CONFIGURATION_UPDATE] == HealthState.PAUSED
-        )
+        assert REASON_TO_STATE[HealthReason.CONFIGURATION_UPDATE] == HealthState.PAUSED
 
     def test_error_reasons_mapped_to_error_state(self):
         """Test that ERROR reasons map to ERROR state."""
-        assert (
-            REASON_TO_STATE[HealthReason.DEVICE_CONNECTION_LOST] == HealthState.ERROR
-        )
-        assert (
-            REASON_TO_STATE[HealthReason.AUTHENTICATION_FAILED] == HealthState.ERROR
-        )
-        assert (
-            REASON_TO_STATE[HealthReason.CONFIGURATION_ERROR] == HealthState.ERROR
-        )
+        assert REASON_TO_STATE[HealthReason.DEVICE_CONNECTION_LOST] == HealthState.ERROR
+        assert REASON_TO_STATE[HealthReason.AUTHENTICATION_FAILED] == HealthState.ERROR
+        assert REASON_TO_STATE[HealthReason.CONFIGURATION_ERROR] == HealthState.ERROR
         assert REASON_TO_STATE[HealthReason.RUNTIME_ERROR] == HealthState.ERROR
         assert REASON_TO_STATE[HealthReason.JOURNAL_ERROR] == HealthState.ERROR
 
@@ -121,42 +100,23 @@ class TestGetStateForReason:
 
     def test_get_state_for_ok_reason(self):
         """Test getting state for OK reasons."""
-        assert (
-            get_state_for_reason(HealthReason.ALL_SYSTEMS_OPERATIONAL)
-            == HealthState.OK
-        )
+        assert get_state_for_reason(HealthReason.ALL_SYSTEMS_OPERATIONAL) == HealthState.OK
         assert get_state_for_reason(HealthReason.NORMAL_OPERATION) == HealthState.OK
 
     def test_get_state_for_degraded_reason(self):
         """Test getting state for DEGRADED reasons."""
-        assert (
-            get_state_for_reason(HealthReason.JOURNAL_UNAVAILABLE)
-            == HealthState.DEGRADED
-        )
-        assert (
-            get_state_for_reason(HealthReason.DISK_PRESSURE) == HealthState.DEGRADED
-        )
+        assert get_state_for_reason(HealthReason.JOURNAL_UNAVAILABLE) == HealthState.DEGRADED
+        assert get_state_for_reason(HealthReason.DISK_PRESSURE) == HealthState.DEGRADED
 
     def test_get_state_for_paused_reason(self):
         """Test getting state for PAUSED reasons."""
-        assert (
-            get_state_for_reason(HealthReason.INTENTIONALLY_PAUSED)
-            == HealthState.PAUSED
-        )
-        assert (
-            get_state_for_reason(HealthReason.MAINTENANCE_MODE) == HealthState.PAUSED
-        )
+        assert get_state_for_reason(HealthReason.INTENTIONALLY_PAUSED) == HealthState.PAUSED
+        assert get_state_for_reason(HealthReason.MAINTENANCE_MODE) == HealthState.PAUSED
 
     def test_get_state_for_error_reason(self):
         """Test getting state for ERROR reasons."""
-        assert (
-            get_state_for_reason(HealthReason.DEVICE_CONNECTION_LOST)
-            == HealthState.ERROR
-        )
-        assert (
-            get_state_for_reason(HealthReason.AUTHENTICATION_FAILED)
-            == HealthState.ERROR
-        )
+        assert get_state_for_reason(HealthReason.DEVICE_CONNECTION_LOST) == HealthState.ERROR
+        assert get_state_for_reason(HealthReason.AUTHENTICATION_FAILED) == HealthState.ERROR
 
     def test_get_state_for_all_reasons(self):
         """Test that get_state_for_reason works for all reasons."""
