@@ -257,6 +257,105 @@ except BackpressureError as e:
     reduce_ingest_rate()
 ```
 
+### Throttle Helpers
+
+The SDK provides simple throttle helpers to make it easy for adapters to slow polling or pause subscriptions based on backpressure state.
+
+#### Slowing Polling
+
+Use `throttle_polling()` in polling loops to automatically slow down when the Journal is under pressure:
+
+```python
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+from edgeworks_sdk.throttle import throttle_polling
+import time
+
+client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
+
+# Polling loop with automatic throttling
+while True:
+    # Do polling work
+    data = poll_device()
+    event = create_event(data)
+    client.append(event, idempotency_key=generate_key(data))
+    
+    # Automatically throttle based on backpressure state
+    delay = throttle_polling(client)
+    time.sleep(delay)
+```
+
+You can customize the delays for each backpressure state:
+
+```python
+# Custom delays (in seconds)
+delay = throttle_polling(
+    client,
+    delay_ok=0.0,              # No delay when OK
+    delay_backpressure=2.0,     # 2s delay when BACKPRESSURE_ACTIVE
+    delay_disk_pressure=10.0,   # 10s delay when DISK_PRESSURE
+    delay_unavailable=30.0,     # 30s delay when JOURNAL_UNAVAILABLE
+)
+time.sleep(delay)
+```
+
+#### Manual Throttle Delay
+
+If you already have the backpressure state, use `get_throttle_delay()`:
+
+```python
+from edgeworks_sdk.backpressure import BackpressureState
+from edgeworks_sdk.throttle import get_throttle_delay
+
+state = client.get_backpressure_state()
+delay = get_throttle_delay(state)
+time.sleep(delay)
+```
+
+#### Pausing Subscriptions
+
+Use `should_pause()` to check if operations should be paused:
+
+```python
+from edgeworks_sdk.throttle import should_pause
+
+state = client.get_backpressure_state()
+if should_pause(state):
+    # Journal is unavailable, pause subscriptions
+    pause_subscriptions()
+    # Wait for Journal to become ready
+    wait_for_ready(client, timeout=60.0)
+    resume_subscriptions()
+else:
+    # Continue normal operation
+    continue_polling()
+```
+
+#### Waiting for Journal to Become Ready
+
+Use `wait_for_ready()` to pause operations until the Journal becomes available:
+
+```python
+from edgeworks_sdk.throttle import wait_for_ready
+
+# Wait up to 60 seconds for Journal to become ready
+if wait_for_ready(client, check_interval=1.0, timeout=60.0):
+    # Journal is ready, resume operations
+    resume_subscriptions()
+else:
+    # Timeout reached, Journal still not ready
+    logger.warning("Journal not ready after 60 seconds")
+    emit_health_event("journal_unavailable")
+```
+
+Wait indefinitely (until Journal becomes ready):
+
+```python
+# Wait indefinitely until Journal becomes ready
+wait_for_ready(client, check_interval=1.0, timeout=None)
+resume_subscriptions()
+```
+
 ---
 
 ## Best Practices

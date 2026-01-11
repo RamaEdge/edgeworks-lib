@@ -63,3 +63,16 @@ DEFAULT_MAX_KEEPALIVE_CONNECTIONS: int = 20
 
 DEFAULT_KEEPALIVE_EXPIRY: float = 5.0
 """Default time in seconds to keep idle connections alive."""
+
+# Throttle helper configuration constants
+DEFAULT_THROTTLE_DELAY_OK: float = 0.0
+"""Default delay when backpressure state is OK (no throttling)."""
+
+DEFAULT_THROTTLE_DELAY_BACKPRESSURE: float = 1.0
+"""Default delay when BACKPRESSURE_ACTIVE (slow down polling)."""
+
+DEFAULT_THROTTLE_DELAY_DISK_PRESSURE: float = 5.0
+"""Default delay when DISK_PRESSURE (significantly reduce ingest rate)."""
+
+DEFAULT_THROTTLE_DELAY_UNAVAILABLE: float = 10.0
+"""Default delay when JOURNAL_UNAVAILABLE (pause operations)."""

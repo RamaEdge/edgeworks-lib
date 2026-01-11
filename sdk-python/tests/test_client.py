@@ -227,6 +227,7 @@ class TestJournalClient:
         }
 
         mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
         mock_transport.append.side_effect = JournalError("Invalid event format")
 
         client = JournalClient(transport=mock_transport)

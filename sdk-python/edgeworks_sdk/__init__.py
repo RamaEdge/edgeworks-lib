@@ -15,6 +15,12 @@ from edgeworks_sdk.exceptions import (
     TransientError,
     TransportError,
 )
+from edgeworks_sdk.throttle import (
+    get_throttle_delay,
+    should_pause,
+    throttle_polling,
+    wait_for_ready,
+)
 from edgeworks_sdk.transport import JournalTransport
 
 __all__ = [
@@ -28,4 +34,8 @@ __all__ = [
     "PermanentError",
     "JournalError",
     "BackpressureError",
+    "get_throttle_delay",
+    "should_pause",
+    "throttle_polling",
+    "wait_for_ready",
 ]
