@@ -197,12 +197,32 @@ The SDK refuses to start if identity is misconfigured.
 
 | Scenario | SDK Behavior |
 |-------|-------------|
-| Journal unavailable | Block append, emit health signal |
-| Disk pressure | Activate backpressure |
-| Transient failure | Retry with idempotency |
-| Permanent failure | Fail fast, do not accept |
+| Journal unavailable | Block append (wait and retry until backpressure clears or timeout), emit health signal |
+| Disk pressure | Block append (wait and retry until backpressure clears or timeout) |
+| Backpressure active | Block append (wait and retry until backpressure clears or timeout) |
+| Transient failure | Retry with idempotency (exponential backoff) |
+| Permanent failure | Fail fast, do not accept (no retry) |
 
 **No accepted event may be dropped. Ever.**
+
+### Blocking Behavior Rules
+
+The SDK implements deterministic blocking behavior to ensure events are not lost when the Journal is temporarily unavailable or under pressure:
+
+1. **Block on Backpressure**: When backpressure is detected (via `get_backpressure_state()` or `BackpressureError` from `append()`), the SDK blocks (waits and retries) instead of failing fast. This applies to:
+   - `JOURNAL_UNAVAILABLE`: Journal service is unavailable
+   - `DISK_PRESSURE`: Journal is experiencing disk pressure
+   - `BACKPRESSURE_ACTIVE`: Journal is under general pressure
+
+2. **Blocking Timeout**: If backpressure persists beyond `max_block_time` (default: 300 seconds), the SDK raises `BackpressureError` to prevent indefinite blocking.
+
+3. **Fail Fast on Permanent Errors**: Permanent errors (validation failures, authentication errors, 4xx client errors) fail fast without blocking or retrying. These indicate issues that must be fixed before proceeding.
+
+4. **Retry on Transient Errors**: Transient errors (network failures, timeouts, 5xx server errors) are retried with exponential backoff, preserving the idempotency key across retries.
+
+**Configuration:**
+- `max_block_time`: Maximum time to block when backpressure is active (default: 300.0 seconds)
+- `block_retry_interval`: Interval between backpressure state checks when blocking (default: 1.0 second)
 
 ---
 

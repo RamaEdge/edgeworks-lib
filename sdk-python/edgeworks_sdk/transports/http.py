@@ -11,6 +11,16 @@ import httpx
 
 from edgeworks_sdk.append_result import AppendResult
 from edgeworks_sdk.backpressure import BackpressureState
+from edgeworks_sdk.config import (
+    DEFAULT_CONNECT_TIMEOUT,
+    DEFAULT_KEEPALIVE_EXPIRY,
+    DEFAULT_MAX_CONNECTIONS,
+    DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
+    DEFAULT_POOL_TIMEOUT,
+    DEFAULT_READ_TIMEOUT,
+    DEFAULT_TIMEOUT,
+    DEFAULT_WRITE_TIMEOUT,
+)
 from edgeworks_sdk.exceptions import (
     BackpressureError,
     JournalError,
@@ -48,14 +58,14 @@ class HTTPTransport(JournalTransport):
         *,
         cert: tuple[str, str] | None = None,
         verify: str | bool | None = True,
-        timeout: float = 30.0,
-        connect_timeout: float = 10.0,
-        read_timeout: float = 30.0,
-        write_timeout: float = 30.0,
-        pool_timeout: float = 5.0,
-        max_connections: int = 100,
-        max_keepalive_connections: int = 20,
-        keepalive_expiry: float = 5.0,
+        timeout: float = DEFAULT_TIMEOUT,
+        connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
+        read_timeout: float = DEFAULT_READ_TIMEOUT,
+        write_timeout: float = DEFAULT_WRITE_TIMEOUT,
+        pool_timeout: float = DEFAULT_POOL_TIMEOUT,
+        max_connections: int = DEFAULT_MAX_CONNECTIONS,
+        max_keepalive_connections: int = DEFAULT_MAX_KEEPALIVE_CONNECTIONS,
+        keepalive_expiry: float = DEFAULT_KEEPALIVE_EXPIRY,
     ):
         """Initialize the HTTP transport with connection lifecycle management.
 
@@ -66,22 +76,23 @@ class HTTPTransport(JournalTransport):
                 certificate (mTLS). If None, no client certificate is used.
             verify: Path to CA certificate file for server verification, or
                 True/False to enable/disable verification. Defaults to True.
-            timeout: Overall request timeout in seconds. Defaults to 30.0.
-                This is used as a fallback if specific timeouts are not set.
+            timeout: Overall request timeout in seconds. Defaults to DEFAULT_TIMEOUT.
             connect_timeout: Timeout for establishing a connection in seconds.
-                Defaults to 10.0.
+                Defaults to DEFAULT_CONNECT_TIMEOUT.
             read_timeout: Timeout for reading response data in seconds.
-                Defaults to 30.0.
+                Defaults to DEFAULT_READ_TIMEOUT.
             write_timeout: Timeout for sending request data in seconds.
-                Defaults to 30.0.
+                Defaults to DEFAULT_WRITE_TIMEOUT.
             pool_timeout: Timeout for acquiring a connection from the pool
-                in seconds. Defaults to 5.0.
+                in seconds. Defaults to DEFAULT_POOL_TIMEOUT.
             max_connections: Maximum number of connections in the pool.
-                Defaults to 100.
+                Defaults to DEFAULT_MAX_CONNECTIONS.
             max_keepalive_connections: Maximum number of keepalive connections
-                in the pool. Defaults to 20.
+                in the pool. Defaults to DEFAULT_MAX_KEEPALIVE_CONNECTIONS.
             keepalive_expiry: Time in seconds to keep idle connections alive.
-                Defaults to 5.0.
+                Defaults to DEFAULT_KEEPALIVE_EXPIRY.
+
+        See docs/sdk/usage.md for detailed usage examples and configuration guidance.
         """
         self._url = url.rstrip("/")
         self._cert = cert

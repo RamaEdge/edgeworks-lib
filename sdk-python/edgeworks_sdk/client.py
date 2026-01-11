@@ -10,7 +10,13 @@ from typing import Any
 
 from edgeworks_sdk.append_result import AppendResult
 from edgeworks_sdk.backpressure import BackpressureState
-from edgeworks_sdk.exceptions import TransientError
+from edgeworks_sdk.config import (
+    BACKOFF_BASE,
+    DEFAULT_BLOCK_RETRY_INTERVAL,
+    DEFAULT_MAX_BLOCK_TIME,
+    DEFAULT_MAX_RETRIES,
+)
+from edgeworks_sdk.exceptions import BackpressureError, TransientError
 from edgeworks_sdk.transport import JournalTransport
 
 
@@ -45,7 +51,14 @@ class JournalClient:
         >>> print(f"Appended at offset {result.offset}")
     """
 
-    def __init__(self, transport: JournalTransport, *, max_retries: int = 2):
+    def __init__(
+        self,
+        transport: JournalTransport,
+        *,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        max_block_time: float = DEFAULT_MAX_BLOCK_TIME,
+        block_retry_interval: float = DEFAULT_BLOCK_RETRY_INTERVAL,
+    ):
         """Initialize the Journal client.
 
         Args:
@@ -53,22 +66,38 @@ class JournalClient:
                 with the Event Journal. Must implement the JournalTransport
                 interface.
             max_retries: Maximum number of retry attempts for transient failures.
-                Defaults to 2, meaning up to 3 total attempts (initial + 2 retries).
-                Set to 0 to disable retries.
+                Defaults to DEFAULT_MAX_RETRIES. Set to 0 to disable retries.
+            max_block_time: Maximum time in seconds to block when backpressure is
+                active. Defaults to DEFAULT_MAX_BLOCK_TIME.
+            block_retry_interval: Interval in seconds between backpressure state
+                checks when blocking. Defaults to DEFAULT_BLOCK_RETRY_INTERVAL.
+
+        See docs/sdk/usage.md for detailed usage examples and configuration guidance.
         """
         self._transport = transport
         self._max_retries = max_retries
+        self._max_block_time = max_block_time
+        self._block_retry_interval = block_retry_interval
 
     def append(
         self, event: dict[str, Any], *, idempotency_key: str | None = None
     ) -> AppendResult:
         """Append an event to the Event Journal.
 
-        This method implements strict semantics:
+        This method implements strict semantics with blocking behavior rules:
         - Only returns AppendResult after durable acknowledgment from the Journal
         - All failures raise exceptions (no silent drops)
         - Clear error taxonomy for retry decisions
-        - Bounded retries for transient failures only (preserves idempotency key)
+        - Blocks on backpressure (JOURNAL_UNAVAILABLE, DISK_PRESSURE, BACKPRESSURE_ACTIVE)
+        - Fails fast on permanent errors (validation, 4xx client errors)
+        - Retries transient failures with exponential backoff (preserves idempotency key)
+
+        Blocking Behavior:
+        - When backpressure is detected, append() blocks (waits and retries) until:
+          * Backpressure clears (state becomes OK), or
+          * max_block_time is reached (raises BackpressureError)
+        - This ensures events are not dropped when the Journal is temporarily unavailable
+          or under pressure.
 
         Args:
             event: Event envelope as a dictionary. Must conform to the
@@ -89,21 +118,63 @@ class JournalClient:
             JournalError: For permanent failures (validation errors, 4xx
                 client errors). Do not retry without fixing the issue.
             BackpressureError: When the Journal is under pressure and cannot
-                accept events. Adapters must handle this explicitly.
+                accept events, and max_block_time is reached. This indicates
+                the Journal has been unavailable or under pressure for too long.
             TransportError: For other transport-level failures (fallback).
         """
-        last_error: Exception | None = None
+        # Check backpressure state and block if necessary
+        start_time = time.time()
+        while True:
+            try:
+                state = self._transport.get_backpressure_state()
+                if state == BackpressureState.OK:
+                    # Journal is healthy, proceed with append
+                    break
+                # Backpressure is active, check if we should continue blocking
+                elapsed = time.time() - start_time
+                if elapsed >= self._max_block_time:
+                    raise BackpressureError(
+                        f"Journal backpressure persisted for {elapsed:.1f}s "
+                        f"(max_block_time={self._max_block_time}s). "
+                        f"State: {state.value}"
+                    )
+                # Block and retry after interval
+                time.sleep(self._block_retry_interval)
+            except TransientError:
+                # If we can't query backpressure state, treat as transient
+                # and proceed to append attempt (which will handle it)
+                break
 
-        for attempt in range(self._max_retries + 1):
+        # Attempt append with retry logic for transient errors and backpressure
+        last_error: Exception | None = None
+        append_start_time = time.time()
+        attempt = 0
+
+        while True:
             try:
                 return self._transport.append(event, idempotency_key=idempotency_key)
+            except BackpressureError as e:
+                # Backpressure detected during append (state may have changed)
+                # Block and retry until max_block_time is reached
+                elapsed = time.time() - append_start_time
+                if elapsed >= self._max_block_time:
+                    raise BackpressureError(
+                        f"Journal backpressure persisted for {elapsed:.1f}s "
+                        f"(max_block_time={self._max_block_time}s). "
+                        f"Original error: {e}"
+                    ) from e
+                # Block and retry after interval
+                time.sleep(self._block_retry_interval)
+                # Continue to retry (backpressure blocking is not bounded by max_retries)
+                continue
             except TransientError as e:
                 last_error = e
                 # Only retry if we haven't exhausted all attempts
                 if attempt < self._max_retries:
                     # Simple exponential backoff: 1s, 2s, 4s, ...
-                    backoff_seconds = 2**attempt
+                    backoff_seconds = BACKOFF_BASE**attempt
                     time.sleep(backoff_seconds)
+                    attempt += 1
                     # Continue to next retry attempt with same idempotency key
                     continue
                 # All retries exhausted, raise the last error
