@@ -5,9 +5,11 @@ events to the Event Journal. The client uses a transport interface that
 can be swapped without changing caller code.
 """
 
+import time
 from typing import Any
 
 from edgeworks_sdk.append_result import AppendResult
+from edgeworks_sdk.exceptions import TransientError
 from edgeworks_sdk.transport import JournalTransport
 
 
@@ -42,15 +44,19 @@ class JournalClient:
         >>> print(f"Appended at offset {result.offset}")
     """
 
-    def __init__(self, transport: JournalTransport):
+    def __init__(self, transport: JournalTransport, *, max_retries: int = 2):
         """Initialize the Journal client.
 
         Args:
             transport: Transport implementation to use for communication
                 with the Event Journal. Must implement the JournalTransport
                 interface.
+            max_retries: Maximum number of retry attempts for transient failures.
+                Defaults to 2, meaning up to 3 total attempts (initial + 2 retries).
+                Set to 0 to disable retries.
         """
         self._transport = transport
+        self._max_retries = max_retries
 
     def append(
         self, event: dict[str, Any], *, idempotency_key: str | None = None
@@ -61,12 +67,14 @@ class JournalClient:
         - Only returns AppendResult after durable acknowledgment from the Journal
         - All failures raise exceptions (no silent drops)
         - Clear error taxonomy for retry decisions
+        - Bounded retries for transient failures only (preserves idempotency key)
 
         Args:
             event: Event envelope as a dictionary. Must conform to the
                 envelope schema defined in spec/envelope.json.
             idempotency_key: Optional idempotency key for deduplication.
                 See docs/sdk/idempotency.md for format and usage.
+                This key is preserved across retries to ensure idempotency.
 
         Returns:
             AppendResult containing the offset, ingested_ts, and status
@@ -75,12 +83,32 @@ class JournalClient:
 
         Raises:
             TransientError: For retryable failures (network errors, timeouts,
-                5xx server errors). Adapters should retry with the same
-                idempotency key.
+                5xx server errors) after all retry attempts are exhausted.
+                The same idempotency key is used for all retry attempts.
             JournalError: For permanent failures (validation errors, 4xx
                 client errors). Do not retry without fixing the issue.
             BackpressureError: When the Journal is under pressure and cannot
                 accept events. Adapters must handle this explicitly.
             TransportError: For other transport-level failures (fallback).
         """
-        return self._transport.append(event, idempotency_key=idempotency_key)
+        last_error: Exception | None = None
+
+        for attempt in range(self._max_retries + 1):
+            try:
+                return self._transport.append(event, idempotency_key=idempotency_key)
+            except TransientError as e:
+                last_error = e
+                # Only retry if we haven't exhausted all attempts
+                if attempt < self._max_retries:
+                    # Simple exponential backoff: 1s, 2s, 4s, ...
+                    backoff_seconds = 2**attempt
+                    time.sleep(backoff_seconds)
+                    # Continue to next retry attempt with same idempotency key
+                    continue
+                # All retries exhausted, raise the last error
+                raise
+
+        # This should never be reached, but type checker needs it
+        if last_error:
+            raise last_error
+        raise RuntimeError("Unexpected error in append retry logic")

@@ -61,6 +61,31 @@ print(f"Appended at offset {result.offset}")
 
 The SDK uses a pluggable transport interface (`JournalTransport`) that allows different transport mechanisms to be swapped without changing caller code. Currently, `HTTPTransport` is implemented as an example. Future implementations may include gRPC and unix socket transports.
 
+## Retry Policy and Idempotency
+
+The `JournalClient` implements bounded retries for transient failures:
+
+- **Automatic retries**: The client automatically retries on `TransientError` (network errors, timeouts, 5xx server errors)
+- **Bounded retries**: Default maximum of 2 retries (3 total attempts: initial + 2 retries)
+- **Exponential backoff**: Retries use exponential backoff (1s, 2s, 4s, ...)
+- **Idempotency preserved**: The same `idempotency_key` is used across all retry attempts to prevent duplicate events
+- **No retry on permanent errors**: `JournalError` (4xx client errors) and `BackpressureError` are not retried
+
+**Example with retries:**
+
+```python
+# Client with default retry policy (max_retries=2)
+client = JournalClient(transport=transport)
+
+# Client with custom retry policy
+client = JournalClient(transport=transport, max_retries=3)
+
+# Client with retries disabled
+client = JournalClient(transport=transport, max_retries=0)
+```
+
+**Important**: Always provide an `idempotency_key` when appending events that may be retried. This ensures that if a retry occurs after a successful append (e.g., due to a timeout), the Journal will deduplicate the event and return the original result. See [Idempotency Model](../docs/sdk/idempotency.md) for details.
+
 ## Requirements
 
 - Python 3.12+
