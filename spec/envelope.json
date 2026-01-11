@@ -1,7 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://edgeworks.io/schemas/envelope/v1.0",
   "title": "Event Envelope Schema",
-  "description": "Schema for events appended to the Event Journal via the Adapter SDK",
+  "description": "Canonical schema for events appended to the Event Journal via the Adapter SDK. This schema defines the structure and validation rules for all events ingested into EdgeWorks.",
+  "version": "1.0",
   "type": "object",
   "required": [
     "edge_id",
@@ -16,53 +18,127 @@
   "properties": {
     "edge_id": {
       "type": "string",
-      "description": "Identifier for the edge node"
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Identifier for the edge node where the event was observed. Must be unique within the EdgeWorks deployment.",
+      "examples": ["edge-01", "edge-west-1", "factory-floor-3"]
     },
     "device_id": {
       "type": "string",
-      "description": "Identifier for the device or data source"
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Identifier for the device or data source that produced the event. Must be unique within the edge node.",
+      "examples": ["device-123", "sensor-temp-01", "plc-line-2"]
     },
     "adapter_id": {
       "type": "string",
-      "description": "Identifier for the adapter instance"
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Identifier for the adapter instance that collected and appended the event. Must be unique within the edge node.",
+      "examples": ["opcua-adapter", "modbus-adapter-1", "http-ingest"]
     },
     "interface": {
       "type": "string",
-      "description": "Interface type (e.g., 'opcua', 'modbus', 'http', 'file')"
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Interface type indicating the protocol or mechanism used to collect the event. Common values: 'opcua', 'modbus', 'http', 'file', 'mqtt', 'coap'.",
+      "examples": ["opcua", "modbus", "http", "file"]
     },
     "event_type": {
       "type": "string",
       "enum": ["telemetry", "health", "alarm", "event"],
-      "description": "Type of event"
+      "description": "Type of event. 'telemetry' for sensor/measurement data, 'health' for adapter/system health status, 'alarm' for alert conditions, 'event' for discrete occurrences.",
+      "examples": ["telemetry", "health", "alarm", "event"]
     },
     "schema_version": {
       "type": "string",
       "pattern": "^\\d+\\.\\d+$",
-      "description": "Schema version (e.g., '1.0')"
+      "description": "Version of this envelope schema. Format: 'MAJOR.MINOR' (e.g., '1.0', '1.1'). Increment MAJOR for breaking changes, MINOR for additive changes.",
+      "examples": ["1.0", "1.1"],
+      "default": "1.0"
     },
     "observed_ts": {
       "type": "string",
       "format": "date-time",
-      "description": "ISO 8601 timestamp when the event was observed"
+      "description": "ISO 8601 timestamp (RFC 3339) when the event was observed at the source, not when it was ingested. Must include timezone (Z or +/-HH:MM).",
+      "examples": ["2026-01-08T10:15:30.123Z", "2026-01-08T10:15:30.123+00:00"]
     },
     "payload": {
       "type": "object",
-      "description": "Event-specific payload data"
+      "description": "Event-specific payload data. Structure is defined by the adapter and interface type. Must be a valid JSON object.",
+      "additionalProperties": true,
+      "examples": [
+        {
+          "temperature": 23.5,
+          "humidity": 65.2,
+          "unit": "celsius"
+        },
+        {
+          "status": "healthy",
+          "uptime_seconds": 3600
+        }
+      ]
     },
     "trace": {
       "type": "object",
-      "description": "W3C trace context for distributed tracing",
+      "description": "Optional W3C Trace Context for distributed tracing. Follows W3C Trace Context specification (https://www.w3.org/TR/trace-context/).",
+      "additionalProperties": false,
       "properties": {
         "trace_id": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "W3C trace ID: 32 lowercase hexadecimal characters representing a 128-bit trace identifier.",
+          "examples": ["4bf92f3577b34da6a3ce929d0e0e4736"]
         },
         "span_id": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$",
+          "description": "W3C span ID: 16 lowercase hexadecimal characters representing a 64-bit span identifier.",
+          "examples": ["00f067aa0ba902b7"]
         },
         "trace_flags": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[0-9a-f]{2}$",
+          "description": "W3C trace flags: 2 lowercase hexadecimal characters. Bit 0 (0x01) indicates sampled. Bit 1 (0x02) is reserved.",
+          "examples": ["01", "00"]
         }
+      },
+      "required": ["trace_id", "span_id", "trace_flags"]
+    }
+  },
+  "examples": [
+    {
+      "edge_id": "edge-01",
+      "device_id": "sensor-temp-01",
+      "adapter_id": "opcua-adapter",
+      "interface": "opcua",
+      "event_type": "telemetry",
+      "schema_version": "1.0",
+      "observed_ts": "2026-01-08T10:15:30.123Z",
+      "payload": {
+        "temperature": 23.5,
+        "humidity": 65.2,
+        "unit": "celsius"
+      }
+    },
+    {
+      "edge_id": "edge-01",
+      "device_id": "adapter-health",
+      "adapter_id": "opcua-adapter",
+      "interface": "opcua",
+      "event_type": "health",
+      "schema_version": "1.0",
+      "observed_ts": "2026-01-08T10:15:30.123Z",
+      "payload": {
+        "status": "healthy",
+        "uptime_seconds": 3600,
+        "connected_devices": 5
+      },
+      "trace": {
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        "span_id": "00f067aa0ba902b7",
+        "trace_flags": "01"
       }
     }
-  }
+  ]
 }
