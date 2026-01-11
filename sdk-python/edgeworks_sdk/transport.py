@@ -9,6 +9,7 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from edgeworks_sdk.append_result import AppendResult
+from edgeworks_sdk.backpressure import BackpressureState
 
 
 class JournalTransport(ABC):
@@ -55,5 +56,29 @@ class JournalTransport(ABC):
             BackpressureError: When the Journal is under pressure and cannot
                 accept events. Adapters must handle this explicitly.
             TransportError: For other transport-level failures (fallback).
+        """
+        pass  # pragma: no cover
+
+    @abstractmethod
+    def get_backpressure_state(self) -> BackpressureState:
+        """Query the current backpressure state of the Event Journal.
+
+        This method allows adapters to proactively check the state of the
+        Journal before attempting to append events. Adapters should use this
+        to adjust their behavior (slow down, pause, or continue normally).
+
+        Returns:
+            BackpressureState indicating the current state of the Journal:
+            - OK: Journal is healthy and accepting events normally
+            - BACKPRESSURE_ACTIVE: Journal is under pressure, adapters should
+              slow down
+            - JOURNAL_UNAVAILABLE: Journal is unavailable, adapters should pause
+            - DISK_PRESSURE: Journal is experiencing disk pressure, adapters
+              should reduce ingest rate significantly
+
+        Raises:
+            TransientError: If the query fails due to a transient error
+                (network issues, timeouts). Adapters may retry.
+            TransportError: For other transport-level failures.
         """
         pass  # pragma: no cover

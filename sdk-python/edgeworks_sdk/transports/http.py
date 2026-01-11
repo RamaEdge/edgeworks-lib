@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from edgeworks_sdk.append_result import AppendResult
+from edgeworks_sdk.backpressure import BackpressureState
 from edgeworks_sdk.exceptions import (
     BackpressureError,
     JournalError,
@@ -220,3 +221,69 @@ class HTTPTransport(JournalTransport):
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Context manager exit."""
         self.close()
+
+    def get_backpressure_state(self) -> BackpressureState:
+        """Query the current backpressure state of the Event Journal via HTTP.
+
+        This method queries the Journal's backpressure endpoint to determine
+        the current state. The Journal returns a state value that indicates
+        whether adapters should continue, slow down, or pause operations.
+
+        Returns:
+            BackpressureState indicating the current state of the Journal.
+
+        Raises:
+            TransientError: For retryable failures (network errors, timeouts,
+                5xx server errors). Adapters may retry.
+            TransportError: For other transport-level failures (fallback).
+        """
+        url = f"{self._url}/v1/backpressure"
+
+        try:
+            response = self._client.get(url)
+            response.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            status_code = e.response.status_code
+            # 5xx errors are transient (server errors, temporary unavailability)
+            if status_code >= 500:
+                raise TransientError(
+                    f"Journal service error (retryable): {status_code} - {e.response.text}"
+                ) from e
+            # 4xx errors are permanent (client errors)
+            else:
+                raise TransportError(
+                    f"Journal rejected backpressure query (permanent): "
+                    f"{status_code} - {e.response.text}"
+                ) from e
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            # Connection errors are transient, but indicate journal is unavailable
+            raise TransientError(f"Connection failed (retryable): {e}") from e
+        except httpx.TimeoutException as e:
+            # Timeouts are transient
+            raise TransientError(f"Request timeout (retryable): {e}") from e
+        except httpx.HTTPError as e:
+            # Other HTTP errors are transient
+            raise TransientError(f"HTTP transport error (retryable): {e}") from e
+
+        # Parse response
+        try:
+            data = response.json()
+        except (json.JSONDecodeError, ValueError) as e:
+            raise TransportError(f"Invalid JSON response from Journal: {e}") from e
+
+        # Extract state from response
+        state_str = data.get("state", "")
+        if not state_str or not isinstance(state_str, str):
+            raise TransportError(
+                "Invalid response format from Journal: missing or invalid 'state' field"
+            )
+
+        state_str = state_str.upper()
+        # Map string to BackpressureState enum
+        try:
+            return BackpressureState(state_str)
+        except ValueError:
+            # If state is not recognized, raise error
+            raise TransportError(
+                f"Unknown backpressure state from Journal: {state_str}"
+            ) from None

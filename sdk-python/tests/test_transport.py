@@ -32,6 +32,10 @@ class TestJournalTransport:
                     offset=1, ingested_ts="2026-01-08T10:15:30.123Z", status="success"
                 )
 
+            def get_backpressure_state(self):
+                from edgeworks_sdk.backpressure import BackpressureState
+                return BackpressureState.OK
+
         transport = MockTransport()
         result = transport.append({"test": "event"})
         assert isinstance(result, AppendResult)

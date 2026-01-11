@@ -6,7 +6,7 @@ Python bindings for the EdgeWorks Adapter SDK.
 
 🚧 **Under Development**
 
-Core transport interface and client implementation are available. Additional features (backpressure, health, observability) are planned.
+Core transport interface and client implementation are available. Backpressure state API is implemented. Additional features (health, observability) are planned.
 
 ## Current Structure
 
@@ -15,6 +15,7 @@ sdk-python/
 ├── edgeworks_sdk/
 │   ├── __init__.py
 │   ├── append_result.py   # Append result types
+│   ├── backpressure.py    # Backpressure state definitions
 │   ├── client.py          # Journal client
 │   ├── exceptions.py      # Exception classes
 │   ├── transport.py       # Abstract transport interface
@@ -85,6 +86,45 @@ client = JournalClient(transport=transport, max_retries=0)
 ```
 
 **Important**: Always provide an `idempotency_key` when appending events that may be retried. This ensures that if a retry occurs after a successful append (e.g., due to a timeout), the Journal will deduplicate the event and return the original result. See [Idempotency Model](../docs/sdk/idempotency.md) for details.
+
+## Backpressure State API
+
+The SDK provides a simple API for adapters to query the current backpressure state of the Event Journal. Adapters can use this to proactively adjust their behavior (slow down, pause, or continue normally) before attempting to append events.
+
+**Backpressure States:**
+
+- `OK`: Journal is healthy and accepting events normally
+- `BACKPRESSURE_ACTIVE`: Journal is under pressure, adapters should slow down
+- `JOURNAL_UNAVAILABLE`: Journal is unavailable, adapters should pause operations
+- `DISK_PRESSURE`: Journal is experiencing disk pressure, adapters should reduce ingest rate significantly
+
+**Example:**
+
+```python
+from edgeworks_sdk import JournalClient, BackpressureState
+from edgeworks_sdk.transports import HTTPTransport
+
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Query backpressure state
+state = client.get_backpressure_state()
+
+if state == BackpressureState.OK:
+    # Continue normal operation
+    result = client.append(event)
+elif state == BackpressureState.BACKPRESSURE_ACTIVE:
+    # Slow down ingest rate
+    time.sleep(1.0)  # Add delay
+    result = client.append(event)
+elif state == BackpressureState.JOURNAL_UNAVAILABLE:
+    # Pause operations
+    print("Journal unavailable, pausing...")
+elif state == BackpressureState.DISK_PRESSURE:
+    # Significantly reduce ingest rate
+    time.sleep(5.0)  # Longer delay
+    result = client.append(event)
+```
 
 ## Requirements
 

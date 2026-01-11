@@ -9,6 +9,7 @@ import time
 from typing import Any
 
 from edgeworks_sdk.append_result import AppendResult
+from edgeworks_sdk.backpressure import BackpressureState
 from edgeworks_sdk.exceptions import TransientError
 from edgeworks_sdk.transport import JournalTransport
 
@@ -112,3 +113,37 @@ class JournalClient:
         if last_error:
             raise last_error
         raise RuntimeError("Unexpected error in append retry logic")
+
+    def get_backpressure_state(self) -> BackpressureState:
+        """Query the current backpressure state of the Event Journal.
+
+        This method allows adapters to proactively check the state of the
+        Journal before attempting to append events. Adapters should use this
+        to adjust their behavior (slow down, pause, or continue normally).
+
+        Returns:
+            BackpressureState indicating the current state of the Journal:
+            - OK: Journal is healthy and accepting events normally
+            - BACKPRESSURE_ACTIVE: Journal is under pressure, adapters should
+              slow down
+            - JOURNAL_UNAVAILABLE: Journal is unavailable, adapters should pause
+            - DISK_PRESSURE: Journal is experiencing disk pressure, adapters
+              should reduce ingest rate significantly
+
+        Raises:
+            TransientError: If the query fails due to a transient error
+                (network issues, timeouts). Adapters may retry.
+            TransportError: For other transport-level failures.
+
+        Example:
+            >>> state = client.get_backpressure_state()
+            >>> if state == BackpressureState.OK:
+            ...     # Continue normal operation
+            ... elif state == BackpressureState.BACKPRESSURE_ACTIVE:
+            ...     # Slow down ingest rate
+            ... elif state == BackpressureState.JOURNAL_UNAVAILABLE:
+            ...     # Pause operations
+            ... elif state == BackpressureState.DISK_PRESSURE:
+            ...     # Significantly reduce ingest rate
+        """
+        return self._transport.get_backpressure_state()
