@@ -90,7 +90,7 @@ The SDK **does not** assign:
 - `offset`
 - `ingested_ts`
 
-These are added by the Journal and returned in the append response.
+These are added by the Journal and returned in the append response. See [Append Result Schema](../spec/append_result.json) for the complete response structure.
 
 ---
 
@@ -108,6 +108,13 @@ Primary responsibility.
 ```python
 append(event, *, idempotency_key=None) -> AppendResult
 ```
+
+The `AppendResult` contains:
+- `offset`: Sequential offset assigned by the Journal
+- `ingested_ts`: ISO 8601 timestamp when the event was ingested
+- `status`: Append operation status ("success" or "accepted")
+
+See [Append Result Schema](../spec/append_result.json) for the complete contract.
 
 If `append()` returns success, the event **will not be lost**.
 

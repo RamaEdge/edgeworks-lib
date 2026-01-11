@@ -10,7 +10,6 @@ help:
 	@echo "  make format-check  - Check if code is formatted (CI-friendly, no modifications)"
 	@echo "  make test          - Run tests for all language bindings"
 	@echo "  make test-python   - Run Python SDK tests"
-	@echo "  make test-go       - Run Go SDK tests"
 	@echo "  make ci-check      - Run all CI checks (format-check, lint, test)"
 	@echo "  make version       - Show current version from git tag"
 	@echo "  make tag-version   - Create a git tag for a version (usage: VERSION=v1.0.0 make tag-version)"
@@ -115,82 +114,17 @@ test-python:
 		echo "Python SDK not yet implemented, skipping tests"; \
 	fi
 
-# Go SDK targets
-GO_SDK_DIR := sdk-go
-
-lint-go:
-	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
-		echo "Linting Go SDK..."; \
-		if command -v golangci-lint >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && golangci-lint run; \
-		elif command -v go >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && go vet ./...; \
-		else \
-			echo "Warning: Go tooling not found, skipping Go lint"; \
-		fi \
-	else \
-		echo "Go SDK not yet implemented, skipping lint"; \
-	fi
-
-format-go:
-	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
-		echo "Formatting Go SDK..."; \
-		if command -v go >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && go fmt ./...; \
-		else \
-			echo "Warning: go not found, skipping Go format"; \
-		fi \
-	else \
-		echo "Go SDK not yet implemented, skipping format"; \
-	fi
-
-format-check-go:
-	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
-		echo "Checking Go SDK formatting..."; \
-		if command -v go >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && \
-			if command -v gofmt >/dev/null 2>&1; then \
-				UNFORMATTED=$$(gofmt -l .); \
-				if [ -n "$$UNFORMATTED" ]; then \
-					echo "ERROR: The following Go files are not formatted:"; \
-					echo "$$UNFORMATTED"; \
-					echo "Run 'make format-go' to fix."; \
-					exit 1; \
-				fi; \
-			else \
-				FMT_OUTPUT=$$(go fmt ./... 2>&1); \
-				git diff --exit-code -- . || (echo "ERROR: Go code formatting changes detected. Run 'make format-go' to fix." && exit 1); \
-			fi; \
-		else \
-			echo "Warning: go not found, skipping Go format check"; \
-		fi \
-	else \
-		echo "Go SDK not yet implemented, skipping format check"; \
-	fi
-
-test-go:
-	@if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
-		echo "Running Go SDK tests..."; \
-		if command -v go >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && go test -v ./...; \
-		else \
-			echo "Warning: go not found, skipping Go tests"; \
-		fi \
-	else \
-		echo "Go SDK not yet implemented, skipping tests"; \
-	fi
-
 # Aggregate targets
-lint: lint-python lint-go
+lint: lint-python
 	@echo "Linting complete"
 
-format: format-python format-go
+format: format-python
 	@echo "Formatting complete"
 
-format-check: format-check-python format-check-go
+format-check: format-check-python
 	@echo "Format check complete"
 
-test: test-python test-go
+test: test-python
 	@echo "Testing complete"
 
 # CI/CD targets
@@ -238,18 +172,6 @@ release:
 			cd $(PYTHON_SDK_DIR) && $(PYTHON_VENV)/bin/pip install build && $(PYTHON_VENV)/bin/python -m build --outdir ../$(RELEASE_DIR) 2>/dev/null || echo "Warning: Python build failed or build tool not available"; \
 		fi; \
 	fi; \
-	if [ -d "$(GO_SDK_DIR)" ] && [ -f "$(GO_SDK_DIR)/go.mod" ]; then \
-		echo "Building Go SDK release..."; \
-		if command -v go >/dev/null 2>&1; then \
-			cd $(GO_SDK_DIR) && \
-			mkdir -p ../$(RELEASE_DIR)/go && \
-			GOOS=linux GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-linux-amd64 ./... 2>/dev/null || true; \
-			GOOS=linux GOARCH=arm64 go build -o ../$(RELEASE_DIR)/go/sdk-linux-arm64 ./... 2>/dev/null || true; \
-			GOOS=darwin GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-darwin-amd64 ./... 2>/dev/null || true; \
-			GOOS=darwin GOARCH=arm64 go build -o ../$(RELEASE_DIR)/go/sdk-darwin-arm64 ./... 2>/dev/null || true; \
-			GOOS=windows GOARCH=amd64 go build -o ../$(RELEASE_DIR)/go/sdk-windows-amd64.exe ./... 2>/dev/null || true; \
-		fi; \
-	fi; \
 	echo ""; \
 	echo "✓ Release artifacts generated in $(RELEASE_DIR)/ for $$VERSION"
 
@@ -264,7 +186,4 @@ clean:
 	@rm -rf $(PYTHON_SDK_DIR)/dist
 	@rm -rf $(PYTHON_SDK_DIR)/build
 	@rm -rf $(RELEASE_DIR)
-	@if [ -d "$(GO_SDK_DIR)" ]; then \
-		cd $(GO_SDK_DIR) && go clean -cache -testcache -modcache 2>/dev/null || true; \
-	fi
 	@echo "Clean complete"

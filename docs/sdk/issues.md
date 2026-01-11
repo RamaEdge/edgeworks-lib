@@ -44,9 +44,10 @@ This document lists the concrete engineering issues required to build the **Edge
 - **Acceptance:** Written contract + examples for retry scenarios.
 - **Status:** Complete. See [Idempotency Model](./idempotency.md) for specification.
 
-### SDK-1.3 Define append result contract
+### SDK-1.3 Define append result contract ✅
 - **Description:** Standardize Journal response: `offset`, `ingested_ts`, `status`.
 - **Acceptance:** API contract documented and used consistently.
+- **Status:** Complete. See [Append Result Schema](../../spec/append_result.json) for specification.
 
 ---
 
