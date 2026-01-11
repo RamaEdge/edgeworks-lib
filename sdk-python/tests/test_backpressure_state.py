@@ -298,3 +298,21 @@ class TestHTTPTransportBackpressureState:
 
             assert "UNKNOWN_STATE" in str(exc_info.value)
             assert "Unknown backpressure state" in str(exc_info.value)
+
+    def test_http_transport_get_backpressure_state_non_dict_response(self):
+        """Test that non-dict JSON responses raise TransportError."""
+        with patch("httpx.Client") as mock_client_class:
+            mock_client = Mock()
+            mock_response = Mock()
+            mock_response.status_code = 200
+            mock_response.json.return_value = ["not", "a", "dict"]  # List instead of dict
+            mock_response.raise_for_status = Mock()
+            mock_client.get.return_value = mock_response
+            mock_client_class.return_value = mock_client
+
+            transport = HTTPTransport(url="https://journal:8080")
+            with pytest.raises(TransportError) as exc_info:
+                transport.get_backpressure_state()
+
+            assert "expected dict" in str(exc_info.value).lower()
+            assert "list" in str(exc_info.value).lower()

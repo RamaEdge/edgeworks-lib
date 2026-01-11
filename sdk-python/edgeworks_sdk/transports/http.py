@@ -192,6 +192,12 @@ class HTTPTransport(JournalTransport):
             # Invalid JSON response is a transport error (should not happen)
             raise TransportError(f"Invalid JSON response from Journal: {e}") from e
 
+        # Validate response is a dictionary
+        if not isinstance(data, dict):
+            raise TransportError(
+                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
+            )
+
         # Validate required fields - ensure we have a complete, durable acknowledgment
         try:
             offset = data["offset"]
@@ -270,6 +276,12 @@ class HTTPTransport(JournalTransport):
             data = response.json()
         except (json.JSONDecodeError, ValueError) as e:
             raise TransportError(f"Invalid JSON response from Journal: {e}") from e
+
+        # Validate response is a dictionary
+        if not isinstance(data, dict):
+            raise TransportError(
+                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
+            )
 
         # Extract state from response
         state_str = data.get("state", "")
