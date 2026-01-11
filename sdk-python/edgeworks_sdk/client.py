@@ -57,6 +57,11 @@ class JournalClient:
     ) -> AppendResult:
         """Append an event to the Event Journal.
 
+        This method implements strict semantics:
+        - Only returns AppendResult after durable acknowledgment from the Journal
+        - All failures raise exceptions (no silent drops)
+        - Clear error taxonomy for retry decisions
+
         Args:
             event: Event envelope as a dictionary. Must conform to the
                 envelope schema defined in spec/envelope.json.
@@ -65,10 +70,17 @@ class JournalClient:
 
         Returns:
             AppendResult containing the offset, ingested_ts, and status
-            assigned by the Event Journal.
+            assigned by the Event Journal. This is only returned after the
+            Journal has durably acknowledged the event.
 
         Raises:
-            TransportError: If the transport layer fails.
-            JournalError: If the Journal rejects the event.
+            TransientError: For retryable failures (network errors, timeouts,
+                5xx server errors). Adapters should retry with the same
+                idempotency key.
+            JournalError: For permanent failures (validation errors, 4xx
+                client errors). Do not retry without fixing the issue.
+            BackpressureError: When the Journal is under pressure and cannot
+                accept events. Adapters must handle this explicitly.
+            TransportError: For other transport-level failures (fallback).
         """
         return self._transport.append(event, idempotency_key=idempotency_key)

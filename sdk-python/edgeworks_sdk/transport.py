@@ -47,9 +47,13 @@ class JournalTransport(ABC):
             assigned by the Event Journal.
 
         Raises:
-            TransportError: If the transport layer fails (network error,
-                connection refused, etc.).
-            JournalError: If the Journal rejects the event (validation
-                error, backpressure, etc.).
+            TransientError: For retryable failures (network errors, timeouts,
+                5xx server errors). Adapters should retry with the same
+                idempotency key.
+            JournalError: For permanent failures (validation errors, 4xx
+                client errors). Do not retry without fixing the issue.
+            BackpressureError: When the Journal is under pressure and cannot
+                accept events. Adapters must handle this explicitly.
+            TransportError: For other transport-level failures (fallback).
         """
         pass  # pragma: no cover

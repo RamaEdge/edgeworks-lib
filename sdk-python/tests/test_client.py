@@ -6,7 +6,12 @@ import pytest
 
 from edgeworks_sdk.append_result import AppendResult
 from edgeworks_sdk.client import JournalClient
-from edgeworks_sdk.exceptions import JournalError, TransportError
+from edgeworks_sdk.exceptions import (
+    BackpressureError,
+    JournalError,
+    TransientError,
+    TransportError,
+)
 from edgeworks_sdk.transport import JournalTransport
 
 
@@ -122,3 +127,80 @@ class TestJournalClient:
 
         # Client code remains the same, only transport changed
         assert client.append(event).offset == 2
+
+    def test_client_append_propagates_transient_error(self):
+        """Test that TransientError is propagated from transport."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.append.side_effect = TransientError("Connection timeout")
+
+        client = JournalClient(transport=mock_transport)
+        with pytest.raises(TransientError) as exc_info:
+            client.append(event)
+        assert "Connection timeout" in str(exc_info.value)
+
+    def test_client_append_propagates_backpressure_error(self):
+        """Test that BackpressureError is propagated from transport."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.append.side_effect = BackpressureError("Journal unavailable")
+
+        client = JournalClient(transport=mock_transport)
+        with pytest.raises(BackpressureError) as exc_info:
+            client.append(event)
+        assert "Journal unavailable" in str(exc_info.value)
+
+    def test_client_append_strict_semantics_no_silent_drops(self):
+        """Test that append() never silently drops events - always returns or raises."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        # Success case: returns AppendResult
+        mock_transport = Mock(spec=JournalTransport)
+        expected_result = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+        mock_transport.append.return_value = expected_result
+
+        client = JournalClient(transport=mock_transport)
+        result = client.append(event)
+        assert isinstance(result, AppendResult)
+        assert result.offset == 42
+
+        # Failure case: always raises exception (never returns None)
+        mock_transport.append.side_effect = TransientError("Network error")
+        with pytest.raises(TransientError):
+            client.append(event)
+
+        # Another failure case: permanent error
+        mock_transport.append.side_effect = JournalError("Validation error")
+        with pytest.raises(JournalError):
+            client.append(event)
