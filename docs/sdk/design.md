@@ -1,0 +1,213 @@
+# EdgeWorks Adapter SDK – Design Specification
+
+## Purpose
+
+The **EdgeWorks Adapter SDK** is a minimal, opinionated runtime library used by Adapters to ingest data from external systems (OPC UA, Modbus, HTTP, files, etc.) and **append events durably to the Event Journal**.
+
+The SDK is intentionally boring:
+- No business logic
+- No broker publishing
+- No buffering beyond what is required for correctness
+- No hidden retries that change semantics
+
+Its job is to make **lossless, observable, offline‑first ingest** easy and hard to misuse.
+
+---
+
+## Non‑Goals
+
+The SDK explicitly does **not**:
+- Publish to MQTT, NATS, Kafka, or any broker
+- Perform aggregation, filtering, or enrichment
+- Maintain historical databases
+- Make routing decisions
+- Implement device‑specific protocol logic
+
+Adapters do that. The SDK just keeps them honest.
+
+---
+
+## Architectural Position
+
+```
+┌────────────┐      ┌───────────────┐      ┌───────────────┐
+│   Device   │ ---> │   Adapter     │ ---> │ Adapter SDK   │
+│ (OPC UA,   │      │ (Protocol     │      │ (Append-only  │
+│  Modbus…)  │      │  Logic)       │      │  Journal API) │
+└────────────┘      └───────────────┘      └──────┬────────┘
+                                                   │
+                                                   ▼
+                                           ┌───────────────┐
+                                           │ Event Journal │
+                                           │ (Durable WAL) │
+                                           └───────────────┘
+```
+
+**Acceptance boundary:**  
+An event is considered *accepted* **only after a successful Journal append**.
+
+---
+
+## Core Guarantees
+
+The SDK guarantees:
+
+- **Durable ingest**: accepted events are persisted locally via the Journal
+- **Explicit backpressure**: if ingest cannot proceed, adapters are forced to slow or pause
+- **Idempotent retries**: safe re‑append on transient failures
+- **Strict directionality**: adapters never publish downstream
+- **Observable behavior**: metrics, logs, and traces are first‑class
+
+---
+
+## Event Model
+
+### Event Envelope (Logical)
+
+```json
+{
+  "edge_id": "edge-01",
+  "device_id": "device-123",
+  "adapter_id": "opcua-adapter",
+  "interface": "opcua",
+  "event_type": "telemetry",
+  "schema_version": "1.0",
+  "observed_ts": "2026-01-08T10:15:30.123Z",
+  "payload": { },
+  "trace": { }
+}
+```
+
+### Assigned by Event Journal
+
+The SDK **does not** assign:
+- `offset`
+- `ingested_ts`
+
+These are added by the Journal and returned in the append response.
+
+---
+
+## SDK Responsibilities
+
+### 1. Journal Client
+
+Primary responsibility.
+
+- Append events to the local Event Journal
+- Enforce append‑only semantics
+- Support idempotency keys
+- Block or fail fast when durability cannot be guaranteed
+
+```python
+append(event, *, idempotency_key=None) -> AppendResult
+```
+
+If `append()` returns success, the event **will not be lost**.
+
+---
+
+### 2. Backpressure Contract
+
+The SDK exposes explicit signals:
+
+- `BACKPRESSURE_ACTIVE`
+- `JOURNAL_UNAVAILABLE`
+- `DISK_PRESSURE`
+
+Adapters must respond by:
+- Slowing polling
+- Pausing subscriptions
+- Emitting a health event
+
+Silent drops are forbidden.
+
+---
+
+### 3. Health & Liveness
+
+The SDK supports **two compatible mechanisms**:
+
+**A. Health Events (Preferred)**  
+Emit `event_type=health` events into the Journal.
+
+**B. HTTP Endpoint**  
+Expose `/healthz` and `/readyz` for Supervisor / Kubernetes probes.
+
+The SDK does not publish health via brokers.
+
+---
+
+### 4. Observability
+
+Built‑in instrumentation:
+
+- **Metrics**
+  - events_appended_total
+  - append_latency_ms
+  - append_failures_total
+- **Tracing**
+  - W3C trace context propagation
+- **Logs**
+  - Structured, leveled, correlation‑aware
+
+OTEL is the default.
+
+---
+
+### 5. Security Model
+
+- mTLS or local unix socket to Journal
+- ServiceAccount‑scoped identity
+- Server‑side enforcement of `adapter_id` / `device_id`
+- No shared credentials between adapters
+
+The SDK refuses to start if identity is misconfigured.
+
+---
+
+## Failure Semantics
+
+| Scenario | SDK Behavior |
+|-------|-------------|
+| Journal unavailable | Block append, emit health signal |
+| Disk pressure | Activate backpressure |
+| Transient failure | Retry with idempotency |
+| Permanent failure | Fail fast, do not accept |
+
+**No accepted event may be dropped. Ever.**
+
+---
+
+## Language Bindings
+
+Planned bindings:
+
+- Go (reference implementation)
+- Python
+- Rust (future)
+
+All bindings must preserve identical semantics.
+
+---
+
+## Versioning & Compatibility
+
+- Envelope versioned via `schema_version`
+- SDK follows semver
+- Backward compatibility guaranteed within major versions
+
+---
+
+## Design Philosophy
+
+The Adapter SDK exists to make the **right thing the easy thing**.
+
+If an adapter developer can accidentally:
+- drop data,
+- bypass durability,
+- or publish directly to a broker,
+
+then the SDK has failed.
+
+Boring, strict, and predictable beats clever every time.
