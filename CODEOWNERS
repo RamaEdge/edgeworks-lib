@@ -1,0 +1,34 @@
+# CODEOWNERS
+
+# This file defines code ownership for the EdgeWorks Adapter SDK repository.
+# Code owners are automatically requested for review on pull requests.
+# See: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Global owners - all files default to these owners
+* @RamaEdge/ramaedge-team
+
+# Root-level documentation and configuration
+/README.md @RamaEdge/ramaedge-team
+/CONTRIBUTING.md @RamaEdge/ramaedge-team
+/SECURITY.md @RamaEdge/ramaedge-team
+/CODEOWNERS @RamaEdge/ramaedge-team
+/Makefile @RamaEdge/ramaedge-team
+/.gitignore @RamaEdge/ramaedge-team
+
+# Design and specification documents
+/docs/ @RamaEdge/ramaedge-team
+/docs/sdk/ @RamaEdge/ramaedge-team
+/spec/ @RamaEdge/ramaedge-team
+
+# Python SDK
+/sdk-python/ @RamaEdge/ramaedge-team
+
+# Go SDK (reference implementation)
+/sdk-go/ @RamaEdge/ramaedge-team
+
+# Examples and sample code
+/examples/ @RamaEdge/ramaedge-team
+
+# CI/CD and build configuration
+/.github/ @RamaEdge/ramaedge-team
+/.github/workflows/ @RamaEdge/ramaedge-team
