@@ -108,15 +108,80 @@ transport = HTTPTransport(
 
 ### Using mTLS
 
+The SDK supports mTLS (mutual TLS) for secure communication with the Event Journal. mTLS is **optional by default** - you can enable it by providing certificate paths and setting `require_cert=True` if you want the SDK to refuse to start without valid certificates.
+
+#### Certificate Configuration
+
+Certificates are typically mounted from Kubernetes secrets (managed by cert-manager).
+The SDK loads certificates from file paths and validates them on initialization.
+
 ```python
 from edgeworks_sdk.transports import HTTPTransport
 
+# Production: Use cert_path and key_path from Kubernetes secrets
 transport = HTTPTransport(
     url="https://journal:8080",
-    cert=("/path/to/cert.pem", "/path/to/key.pem"),  # Client certificate
+    cert_path="/etc/certs/tls.crt",  # From Kubernetes secret mount
+    key_path="/etc/certs/tls.key",   # From Kubernetes secret mount
+    verify="/path/to/ca.pem",         # CA certificate for server verification
+    require_cert=True,                # Required in production
+)
+```
+
+#### Legacy API (Still Supported)
+
+```python
+# Legacy: Using cert tuple (still supported for backward compatibility)
+transport = HTTPTransport(
+    url="https://journal:8080",
+    cert=("/path/to/cert.pem", "/path/to/key.pem"),  # Client certificate tuple
     verify="/path/to/ca.pem"                         # CA certificate
 )
 ```
+
+#### Certificate Validation
+
+The SDK validates certificates on initialization when provided:
+- **Certificate files must exist** - raises `CertificateError` if files are missing
+- **Certificate must be valid PEM format** - raises `CertificateError` if format is invalid
+- **Key must be valid PEM format** - raises `CertificateError` if format is invalid
+- **Certificate and key must match** - raises `CertificateError` if they're not a pair
+- **SDK refuses to start** - if `require_cert=True` and certificates are invalid or missing
+
+**Note:** The SDK validates certificate format and matching. Certificate chain validation
+and expiration checks happen during the TLS handshake with the Event Journal server.
+
+#### Certificate Rotation
+
+Certificate rotation is handled entirely by cert-manager and Kubernetes:
+- cert-manager generates and rotates certificates automatically
+- Kubernetes updates the mounted secret files when certificates are rotated
+- The SDK uses certificates from the mounted file paths
+- No additional rotation logic is needed in the SDK
+
+#### Certificate Requirements
+
+By default, mTLS is optional (`require_cert=False`). You can use the SDK without certificates
+for development or when mTLS is not required.
+
+```python
+# With mTLS (optional, but recommended for production)
+transport = HTTPTransport(
+    url="https://journal:8080",
+    cert_path="/etc/certs/tls.crt",
+    key_path="/etc/certs/tls.key",
+    require_cert=True,  # SDK refuses to start without valid certificates
+)
+
+# Without mTLS (default, for development or when not required)
+transport = HTTPTransport(
+    url="https://journal:8080",
+    # No certificates needed
+)
+```
+
+**Note:** When `require_cert=True`, the SDK will refuse to start without valid certificates.
+When `require_cert=False` (default), certificates are optional and the SDK will work without them.
 
 ---
 

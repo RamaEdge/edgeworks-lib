@@ -1,9 +1,12 @@
 """Tests for HTTP transport initialization and basic functionality."""
 
+import os
+import tempfile
 from unittest.mock import Mock, patch
 
 import pytest
 
+from edgeworks_sdk.helpers.certificates import CertificateError
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.transports.http import HTTPTransport
 
@@ -34,18 +37,170 @@ class TestHTTPTransportInit:
             mock_limits_class.assert_called_once()
             mock_timeout_class.assert_called_once()
 
-    def test_http_transport_init_with_cert(self):
-        """Test HTTPTransport initialization with mTLS certificate."""
-        with patch("httpx.Client"):
-            transport = HTTPTransport(
+    def test_http_transport_init_with_cert_paths(self):
+        """Test HTTPTransport initialization with mTLS certificate paths."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cert_path = os.path.join(tmpdir, "cert.pem")
+            key_path = os.path.join(tmpdir, "key.pem")
+
+            # Generate valid test certificates
+            try:
+                import subprocess  # noqa: PLC0415
+
+                subprocess.run(
+                    [
+                        "openssl",
+                        "req",
+                        "-x509",
+                        "-newkey",
+                        "rsa:2048",
+                        "-keyout",
+                        key_path,
+                        "-out",
+                        cert_path,
+                        "-days",
+                        "1",
+                        "-nodes",
+                        "-subj",
+                        "/CN=test",
+                    ],
+                    check=True,
+                    capture_output=True,
+                    timeout=5,
+                )
+
+                with patch("httpx.Client"):
+                    transport = HTTPTransport(
+                        url="https://journal:8080",
+                        cert_path=cert_path,
+                        key_path=key_path,
+                        verify="/path/to/ca.pem",
+                        timeout=60.0,
+                    )
+                    assert transport._verify == "/path/to/ca.pem"
+                    assert transport._timeout == 60.0
+            except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+                # Skip test if openssl is not available, or mock validation
+                with (
+                    patch("httpx.Client"),
+                    patch("edgeworks_sdk.helpers.certificates.validate_certificates"),
+                ):
+                    transport = HTTPTransport(
+                        url="https://journal:8080",
+                        cert_path=cert_path,
+                        key_path=key_path,
+                        verify="/path/to/ca.pem",
+                        timeout=60.0,
+                    )
+                    assert transport._verify == "/path/to/ca.pem"
+                    assert transport._timeout == 60.0
+
+    def test_http_transport_init_with_cert_tuple_legacy(self):
+        """Test HTTPTransport initialization with legacy cert tuple API."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cert_path = os.path.join(tmpdir, "cert.pem")
+            key_path = os.path.join(tmpdir, "key.pem")
+
+            # Generate valid test certificates
+            try:
+                import subprocess  # noqa: PLC0415
+
+                subprocess.run(
+                    [
+                        "openssl",
+                        "req",
+                        "-x509",
+                        "-newkey",
+                        "rsa:2048",
+                        "-keyout",
+                        key_path,
+                        "-out",
+                        cert_path,
+                        "-days",
+                        "1",
+                        "-nodes",
+                        "-subj",
+                        "/CN=test",
+                    ],
+                    check=True,
+                    capture_output=True,
+                    timeout=5,
+                )
+
+                with patch("httpx.Client"):
+                    transport = HTTPTransport(
+                        url="https://journal:8080",
+                        cert=(cert_path, key_path),
+                        verify="/path/to/ca.pem",
+                        timeout=60.0,
+                    )
+                    assert transport._verify == "/path/to/ca.pem"
+                    assert transport._timeout == 60.0
+            except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+                # Skip test if openssl is not available, or mock validation
+                with (
+                    patch("httpx.Client"),
+                    patch("edgeworks_sdk.helpers.certificates.validate_certificates"),
+                ):
+                    transport = HTTPTransport(
+                        url="https://journal:8080",
+                        cert=(cert_path, key_path),
+                        verify="/path/to/ca.pem",
+                        timeout=60.0,
+                    )
+                    assert transport._verify == "/path/to/ca.pem"
+                    assert transport._timeout == 60.0
+
+    def test_http_transport_init_requires_cert_missing(self):
+        """Test HTTPTransport raises error when certificates are required but missing."""
+        with pytest.raises(CertificateError, match="Client certificate and key paths are required"):
+            HTTPTransport(
                 url="https://journal:8080",
-                cert=("/path/to/cert.pem", "/path/to/key.pem"),
-                verify="/path/to/ca.pem",
-                timeout=60.0,
+                cert_path=None,
+                key_path=None,
+                require_cert=True,
             )
-            assert transport._cert == ("/path/to/cert.pem", "/path/to/key.pem")
-            assert transport._verify == "/path/to/ca.pem"
-            assert transport._timeout == 60.0
+
+    def test_http_transport_init_optional_cert(self):
+        """Test HTTPTransport with optional certificates (require_cert=False)."""
+        with patch("httpx.Client"):
+            # Should not raise when require_cert=False
+            HTTPTransport(
+                url="https://journal:8080",
+                cert_path=None,
+                key_path=None,
+                require_cert=False,
+            )
+
+    def test_http_transport_init_partial_cert_config(self):
+        """Test HTTPTransport raises error when only one certificate path is provided."""
+        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+            HTTPTransport(
+                url="https://journal:8080",
+                cert_path="/path/to/cert.pem",
+                key_path=None,
+            )
+
+        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+            HTTPTransport(
+                url="https://journal:8080",
+                cert_path=None,
+                key_path="/path/to/key.pem",
+            )
+
+    def test_http_transport_init_cert_tuple_with_none(self):
+        """Test HTTPTransport handles cert tuple with None values."""
+        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+            HTTPTransport(
+                url="https://journal:8080",
+                cert=(None, "/path/to/key.pem"),
+            )
+
+        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+            HTTPTransport(
+                url="https://journal:8080",
+                cert=("/path/to/cert.pem", None),
+            )
 
 
 class TestHTTPTransportAppend:
@@ -246,3 +401,5 @@ class TestHTTPTransportContextManager:
             transport.close()
 
             mock_client.close.assert_called_once()
+
+

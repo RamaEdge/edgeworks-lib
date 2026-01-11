@@ -26,6 +26,7 @@ from edgeworks_sdk.core.exceptions import (
     TransportError,
 )
 from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.helpers.certificates import CertificateError, validate_certificates
 from edgeworks_sdk.helpers.logging import extract_correlation_ids, get_logger
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
@@ -58,6 +59,8 @@ class HTTPTransport(JournalTransport):
         url: str,
         *,
         cert: tuple[str, str] | None = None,
+        cert_path: str | None = None,
+        key_path: str | None = None,
         verify: str | bool | None = True,
         timeout: float = DEFAULT_TIMEOUT,
         connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
@@ -70,6 +73,7 @@ class HTTPTransport(JournalTransport):
         edge_id: str | None = None,
         device_id: str | None = None,
         adapter_id: str | None = None,
+        require_cert: bool = False,
     ):
         """Initialize the HTTP transport with connection lifecycle management.
 
@@ -77,7 +81,10 @@ class HTTPTransport(JournalTransport):
             url: Base URL of the Event Journal service (e.g.,
                 "https://journal:8080").
             cert: Optional tuple of (cert_path, key_path) for client
-                certificate (mTLS). If None, no client certificate is used.
+                certificate (mTLS). Deprecated: use cert_path and key_path instead.
+                If provided, cert_path and key_path are ignored.
+            cert_path: Path to client certificate file for mTLS. Required if require_cert is True.
+            key_path: Path to client private key file for mTLS. Required if require_cert is True.
             verify: Path to CA certificate file for server verification, or
                 True/False to enable/disable verification. Defaults to True.
             timeout: Overall request timeout in seconds. Defaults to DEFAULT_TIMEOUT.
@@ -98,16 +105,75 @@ class HTTPTransport(JournalTransport):
             edge_id: Optional edge ID to include in log records.
             device_id: Optional device ID to include in log records.
             adapter_id: Optional adapter ID to include in log records.
+            require_cert: If True, client certificates are required and must be valid.
+                The SDK will refuse to start without valid certificates. Defaults to False
+                (mTLS is optional by default).
+
+        Raises:
+            CertificateError: If require_cert is True and certificates are missing,
+                invalid, or unreadable.
 
         See docs/sdk/usage.md for detailed usage examples and configuration guidance.
         """
         self._url = url.rstrip("/")
-        self._cert = cert
         self._verify = verify
         self._timeout = timeout
+        self._connect_timeout = connect_timeout
+        self._read_timeout = read_timeout
+        self._write_timeout = write_timeout
+        self._pool_timeout = pool_timeout
+        self._max_connections = max_connections
+        self._max_keepalive_connections = max_keepalive_connections
+        self._keepalive_expiry = keepalive_expiry
         self._logger = get_logger(
             __name__, edge_id=edge_id, device_id=device_id, adapter_id=adapter_id
         )
+
+        # Handle certificate configuration
+        # Support both old (cert tuple) and new (cert_path/key_path) APIs
+        if cert is not None:
+            # Legacy API: extract paths from tuple
+            cert_path, key_path = cert
+            # Check for partial configuration after unpacking
+            if (cert_path is None) != (key_path is None):
+                # One is None, the other is not - partial config
+                raise CertificateError(
+                    "Both cert_path and key_path must be provided for mTLS. "
+                    "Provide both paths or neither."
+                )
+        elif cert_path is not None and key_path is not None:
+            # New API: use provided paths
+            pass
+        elif cert_path is not None or key_path is not None:
+            # Partial certificate configuration - both must be provided
+            raise CertificateError(
+                "Both cert_path and key_path must be provided for mTLS. "
+                "Provide both paths or neither."
+            )
+        else:
+            # No certificates provided
+            cert_path = None
+            key_path = None
+
+        # Validate certificates if provided
+        if require_cert and (cert_path is None or key_path is None):
+            # Certificates are required but not provided
+            raise CertificateError(
+                "Client certificate and key paths are required for mTLS. "
+                "Set cert_path and key_path when creating HTTPTransport."
+            )
+        if cert_path is not None and key_path is not None:
+            try:
+                validate_certificates(cert_path, key_path)
+            except CertificateError as e:
+                # Log error and re-raise - SDK refuses to start without valid identity
+                self._logger.error(f"Failed to validate client certificates: {e}")
+                raise
+
+        # Get certificate tuple for httpx client
+        cert_tuple = None
+        if cert_path is not None and key_path is not None:
+            cert_tuple = (cert_path, key_path)
 
         # Configure connection pool limits for connection lifecycle management
         limits = httpx.Limits(
@@ -127,7 +193,7 @@ class HTTPTransport(JournalTransport):
 
         # Create client with connection pooling and keepalive
         self._client = httpx.Client(
-            cert=cert,
+            cert=cert_tuple,
             verify=verify,
             timeout=timeout_config,
             limits=limits,

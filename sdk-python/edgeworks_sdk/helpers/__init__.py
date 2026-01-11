@@ -1,5 +1,6 @@
 """Helper utilities for the EdgeWorks Adapter SDK."""
 
+from edgeworks_sdk.helpers.certificates import CertificateError
 from edgeworks_sdk.helpers.health import emit_health_event
 from edgeworks_sdk.helpers.health_taxonomy import (
     HealthReason,
@@ -29,6 +30,7 @@ except ImportError:
     ProbesServer = None  # type: ignore
 
 __all__ = [
+    "CertificateError",
     "emit_health_event",
     "HealthState",
     "HealthReason",
