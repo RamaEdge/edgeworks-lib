@@ -9,7 +9,6 @@ help:
 	@echo "  make format        - Format code for all language bindings"
 	@echo "  make format-check  - Check if code is formatted (CI-friendly, no modifications)"
 	@echo "  make test          - Run tests for all language bindings"
-	@echo "  make test-python   - Run Python SDK tests"
 	@echo "  make ci-check      - Run all CI checks (format-check, lint, test)"
 	@echo "  make version       - Show current version from git tag"
 	@echo "  make tag-version   - Create a git tag for a version (usage: VERSION=v1.0.0 make tag-version)"
@@ -100,9 +99,9 @@ format-check-python:
 		echo "Python SDK not yet implemented, skipping format check"; \
 	fi
 
-test-python:
+test:
 	@if [ -d "$(PYTHON_SDK_DIR)" ] && [ -f "$(PYTHON_SDK_DIR)/pyproject.toml" ]; then \
-		echo "Running Python SDK tests..."; \
+		echo "Running Python SDK tests with coverage..."; \
 		if [ -f "$(PYTHON_VENV)/bin/pytest" ]; then \
 			$(PYTHON_VENV)/bin/pytest $(PYTHON_SDK_DIR)/tests -v; \
 		elif command -v pytest >/dev/null 2>&1; then \
@@ -123,9 +122,6 @@ format: format-python
 
 format-check: format-check-python
 	@echo "Format check complete"
-
-test: test-python
-	@echo "Testing complete"
 
 # CI/CD targets
 ci-check: format-check lint test

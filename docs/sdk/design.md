@@ -105,8 +105,20 @@ Primary responsibility.
 - Support idempotency keys
 - Block or fail fast when durability cannot be guaranteed
 
+**Transport Interface:** The SDK uses a pluggable transport interface (`JournalTransport`) that allows different transport mechanisms (mTLS HTTP, gRPC, unix socket) to be swapped without changing caller code. The `JournalClient` delegates to the transport implementation.
+
 ```python
-append(event, *, idempotency_key=None) -> AppendResult
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+
+# Create transport (can be HTTP, gRPC, unix socket, etc.)
+transport = HTTPTransport(url="https://journal:8080")
+
+# Create client with transport
+client = JournalClient(transport=transport)
+
+# Append event
+result = client.append(event, idempotency_key="key-123")
 ```
 
 The `AppendResult` contains:

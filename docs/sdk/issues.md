@@ -53,9 +53,10 @@ This document lists the concrete engineering issues required to build the **Edge
 
 ## Epic 2 — Journal Append Client (Core)
 
-### SDK-2.1 Implement Journal transport interface
+### SDK-2.1 Implement Journal transport interface ✅
 - **Description:** Create abstract interface for the Journal client (mTLS HTTP/gRPC/unix socket).
 - **Acceptance:** Transport can be swapped without changing caller code.
+- **Status:** Complete. Abstract `JournalTransport` interface implemented with `HTTPTransport` as concrete example. `JournalClient` uses transport interface, allowing transport swapping without changing caller code.
 
 ### SDK-2.2 Implement append() with strict semantics
 - **Description:** Implement `append(event, idempotency_key)` with:
