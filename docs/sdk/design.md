@@ -74,9 +74,15 @@ The SDK guarantees:
   "schema_version": "1.0",
   "observed_ts": "2026-01-08T10:15:30.123Z",
   "payload": { },
-  "trace": { }
+  "trace": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "span_id": "00f067aa0ba902b7",
+    "trace_flags": "01"
+  }
 }
 ```
+
+**Note:** The `trace` field is optional. When present, it must follow W3C Trace Context format with `trace_id` (32 hex chars), `span_id` (16 hex chars), and `trace_flags` (2 hex chars). See `spec/envelope.json` for the complete schema.
 
 ### Assigned by Event Journal
 
