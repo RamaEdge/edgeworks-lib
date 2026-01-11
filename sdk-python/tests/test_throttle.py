@@ -4,21 +4,21 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from edgeworks_sdk.backpressure import BackpressureState
-from edgeworks_sdk.client import JournalClient
 from edgeworks_sdk.config import (
     DEFAULT_THROTTLE_DELAY_BACKPRESSURE,
     DEFAULT_THROTTLE_DELAY_DISK_PRESSURE,
     DEFAULT_THROTTLE_DELAY_OK,
     DEFAULT_THROTTLE_DELAY_UNAVAILABLE,
 )
-from edgeworks_sdk.exceptions import TransientError
-from edgeworks_sdk.throttle import (
+from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.core.exceptions import TransientError
+from edgeworks_sdk.helpers.throttle import (
     get_throttle_delay,
     should_pause,
     throttle_polling,
     wait_for_ready,
 )
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class TestGetThrottleDelay:

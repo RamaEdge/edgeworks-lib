@@ -2,8 +2,8 @@
 
 import pytest
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.transport import JournalTransport
+from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.models.append_result import AppendResult
 
 
 class TestJournalTransport:

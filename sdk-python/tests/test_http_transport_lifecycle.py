@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.exceptions import TransientError
+from edgeworks_sdk.core.exceptions import TransientError
+from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.transports.http import HTTPTransport
 
 

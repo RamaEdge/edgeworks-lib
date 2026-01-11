@@ -6,10 +6,10 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
-from edgeworks_sdk.backpressure import BackpressureState
-from edgeworks_sdk.client import JournalClient
-from edgeworks_sdk.exceptions import TransientError, TransportError
-from edgeworks_sdk.transport import JournalTransport
+from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.core.exceptions import TransientError, TransportError
+from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.models.backpressure import BackpressureState
 from edgeworks_sdk.transports.http import HTTPTransport
 
 

@@ -8,16 +8,16 @@ can be swapped without changing caller code.
 import time
 from typing import Any
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.backpressure import BackpressureState
 from edgeworks_sdk.config import (
     BACKOFF_BASE,
     DEFAULT_BLOCK_RETRY_INTERVAL,
     DEFAULT_MAX_BLOCK_TIME,
     DEFAULT_MAX_RETRIES,
 )
-from edgeworks_sdk.exceptions import BackpressureError, TransientError
-from edgeworks_sdk.transport import JournalTransport
+from edgeworks_sdk.core.exceptions import BackpressureError, TransientError
+from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.models.append_result import AppendResult
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class JournalClient:

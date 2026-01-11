@@ -358,6 +358,154 @@ resume_subscriptions()
 
 ---
 
+## HTTP Probes (Optional)
+
+The SDK provides optional HTTP endpoints (`/healthz` and `/readyz`) for Kubernetes liveness and readiness probes. These endpoints can be enabled when needed and are disabled by default.
+
+### Enabling HTTP Probes
+
+To enable HTTP probes, create a `ProbesServer` instance and start it:
+
+```python
+from edgeworks_sdk import JournalClient, ProbesServer
+from edgeworks_sdk.transports import HTTPTransport
+
+# Create transport and client
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Create and start probes server
+probes = ProbesServer(client=client, port=8080)
+probes.start()
+
+# ... adapter logic ...
+
+# Stop probes server when shutting down
+probes.stop()
+```
+
+### Health Endpoint (`/healthz`)
+
+The `/healthz` endpoint indicates whether the adapter process is alive. It returns:
+- `200 OK` if the adapter is healthy (default behavior)
+- `503 Service Unavailable` if a custom health check fails
+
+By default, `/healthz` always returns `200 OK`. You can provide a custom health check function:
+
+```python
+def custom_health_check() -> bool:
+    # Check if adapter is healthy
+    return check_internal_state()
+
+probes = ProbesServer(
+    client=client,
+    port=8080,
+    health_check=custom_health_check,
+)
+probes.start()
+```
+
+### Readiness Endpoint (`/readyz`)
+
+The `/readyz` endpoint indicates whether the adapter is ready to accept traffic. It returns:
+- `200 OK` if the adapter is ready (JournalClient backpressure state is OK)
+- `503 Service Unavailable` if the adapter is not ready
+
+When a `JournalClient` is provided, `/readyz` automatically checks if the backpressure state is `OK`:
+
+```python
+# With JournalClient - automatically checks backpressure state
+probes = ProbesServer(client=client, port=8080)
+probes.start()
+```
+
+You can also provide a custom readiness check function:
+
+```python
+def custom_ready_check() -> bool:
+    # Check if adapter is ready
+    return check_dependencies()
+
+probes = ProbesServer(
+    client=client,
+    port=8080,
+    ready_check=custom_ready_check,
+)
+probes.start()
+```
+
+### Configuration
+
+The probes server can be configured with the following options:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `port` | `8080` | Port to listen on |
+| `host` | `"0.0.0.0"` | Host to bind to (all interfaces) |
+| `health_check` | `None` | Optional custom health check function |
+| `ready_check` | `None` | Optional custom readiness check function |
+
+### Kubernetes Integration
+
+Configure Kubernetes liveness and readiness probes:
+
+```yaml
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+  - name: adapter
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: 8080
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    readinessProbe:
+      httpGet:
+        path: /readyz
+        port: 8080
+      initialDelaySeconds: 5
+      periodSeconds: 5
+```
+
+### Complete Example
+
+```python
+from edgeworks_sdk import JournalClient, ProbesServer
+from edgeworks_sdk.transports import HTTPTransport
+import signal
+import sys
+
+# Initialize SDK
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Start probes server
+probes = ProbesServer(client=client, port=8080)
+probes.start()
+
+# Handle shutdown gracefully
+def shutdown_handler(signum, frame):
+    print("Shutting down...")
+    probes.stop()
+    transport.close()
+    sys.exit(0)
+
+signal.signal(signal.SIGINT, shutdown_handler)
+signal.signal(signal.SIGTERM, shutdown_handler)
+
+# Main adapter loop
+try:
+    while True:
+        # ... adapter logic ...
+        pass
+except KeyboardInterrupt:
+    shutdown_handler(None, None)
+```
+
+---
+
 ## Best Practices
 
 ### 1. Always Use Idempotency Keys

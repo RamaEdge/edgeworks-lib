@@ -9,8 +9,6 @@ from typing import Any
 
 import httpx
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.backpressure import BackpressureState
 from edgeworks_sdk.config import (
     DEFAULT_CONNECT_TIMEOUT,
     DEFAULT_KEEPALIVE_EXPIRY,
@@ -21,13 +19,15 @@ from edgeworks_sdk.config import (
     DEFAULT_TIMEOUT,
     DEFAULT_WRITE_TIMEOUT,
 )
-from edgeworks_sdk.exceptions import (
+from edgeworks_sdk.core.exceptions import (
     BackpressureError,
     JournalError,
     TransientError,
     TransportError,
 )
-from edgeworks_sdk.transport import JournalTransport
+from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.models.append_result import AppendResult
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class HTTPTransport(JournalTransport):

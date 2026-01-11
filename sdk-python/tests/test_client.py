@@ -4,16 +4,16 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.backpressure import BackpressureState
-from edgeworks_sdk.client import JournalClient
-from edgeworks_sdk.exceptions import (
+from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.core.exceptions import (
     BackpressureError,
     JournalError,
     TransientError,
     TransportError,
 )
-from edgeworks_sdk.transport import JournalTransport
+from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.models.append_result import AppendResult
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class TestJournalClient:

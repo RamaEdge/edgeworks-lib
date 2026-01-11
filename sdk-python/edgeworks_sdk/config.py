@@ -76,3 +76,16 @@ DEFAULT_THROTTLE_DELAY_DISK_PRESSURE: float = 5.0
 
 DEFAULT_THROTTLE_DELAY_UNAVAILABLE: float = 10.0
 """Default delay when JOURNAL_UNAVAILABLE (pause operations)."""
+
+# Probes server configuration constants
+DEFAULT_PROBES_ENABLED: bool = False
+"""Default whether HTTP probes server is enabled.
+
+Set to True to enable /healthz and /readyz endpoints for Kubernetes probes.
+"""
+
+DEFAULT_PROBES_PORT: int = 8080
+"""Default port for the HTTP probes server."""
+
+DEFAULT_PROBES_HOST: str = "0.0.0.0"
+"""Default host to bind the HTTP probes server to (all interfaces)."""

@@ -6,15 +6,15 @@ subscriptions based on the current backpressure state of the Event Journal.
 
 import time
 
-from edgeworks_sdk.backpressure import BackpressureState
-from edgeworks_sdk.client import JournalClient
 from edgeworks_sdk.config import (
     DEFAULT_THROTTLE_DELAY_BACKPRESSURE,
     DEFAULT_THROTTLE_DELAY_DISK_PRESSURE,
     DEFAULT_THROTTLE_DELAY_OK,
     DEFAULT_THROTTLE_DELAY_UNAVAILABLE,
 )
-from edgeworks_sdk.exceptions import TransientError, TransportError
+from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.core.exceptions import TransientError, TransportError
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 def get_throttle_delay(

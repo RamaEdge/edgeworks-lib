@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 import httpx
 import pytest
 
-from edgeworks_sdk.exceptions import (
+from edgeworks_sdk.core.exceptions import (
     BackpressureError,
     JournalError,
     TransientError,
@@ -388,7 +388,7 @@ class TestHTTPTransportRetrySemantics:
                 transport.append(event, idempotency_key=idempotency_key)
 
             # Retry with same idempotency key succeeds
-            from edgeworks_sdk.append_result import AppendResult
+            from edgeworks_sdk.models.append_result import AppendResult
 
             result = transport.append(event, idempotency_key=idempotency_key)
             assert isinstance(result, AppendResult)

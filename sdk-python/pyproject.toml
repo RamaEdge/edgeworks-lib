@@ -31,7 +31,13 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["edgeworks_sdk", "edgeworks_sdk.transports"]
+packages = [
+    "edgeworks_sdk",
+    "edgeworks_sdk.core",
+    "edgeworks_sdk.helpers",
+    "edgeworks_sdk.models",
+    "edgeworks_sdk.transports",
+]
 
 [tool.ruff]
 line-length = 100

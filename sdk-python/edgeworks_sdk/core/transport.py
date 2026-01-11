@@ -8,8 +8,8 @@ changing caller code.
 from abc import ABC, abstractmethod
 from typing import Any
 
-from edgeworks_sdk.append_result import AppendResult
-from edgeworks_sdk.backpressure import BackpressureState
+from edgeworks_sdk.models.append_result import AppendResult
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class JournalTransport(ABC):
