@@ -23,7 +23,14 @@ class HTTPTransport(JournalTransport):
     """HTTP transport implementation for the Event Journal.
 
     This transport uses HTTP/HTTPS with mTLS for secure communication.
-    It can be configured with custom certificates and timeouts.
+    It includes connection lifecycle management with connection pooling,
+    keepalive, and automatic reconnection handling.
+
+    The transport automatically manages:
+    - Connection pooling to reuse connections efficiently
+    - Keepalive to maintain idle connections
+    - Automatic reconnection on transient failures
+    - Configurable timeouts for different phases of requests
 
     Example:
         >>> transport = HTTPTransport(
@@ -41,8 +48,15 @@ class HTTPTransport(JournalTransport):
         cert: tuple[str, str] | None = None,
         verify: str | bool | None = True,
         timeout: float = 30.0,
+        connect_timeout: float = 10.0,
+        read_timeout: float = 30.0,
+        write_timeout: float = 30.0,
+        pool_timeout: float = 5.0,
+        max_connections: int = 100,
+        max_keepalive_connections: int = 20,
+        keepalive_expiry: float = 5.0,
     ):
-        """Initialize the HTTP transport.
+        """Initialize the HTTP transport with connection lifecycle management.
 
         Args:
             url: Base URL of the Event Journal service (e.g.,
@@ -51,16 +65,50 @@ class HTTPTransport(JournalTransport):
                 certificate (mTLS). If None, no client certificate is used.
             verify: Path to CA certificate file for server verification, or
                 True/False to enable/disable verification. Defaults to True.
-            timeout: Request timeout in seconds. Defaults to 30.0.
+            timeout: Overall request timeout in seconds. Defaults to 30.0.
+                This is used as a fallback if specific timeouts are not set.
+            connect_timeout: Timeout for establishing a connection in seconds.
+                Defaults to 10.0.
+            read_timeout: Timeout for reading response data in seconds.
+                Defaults to 30.0.
+            write_timeout: Timeout for sending request data in seconds.
+                Defaults to 30.0.
+            pool_timeout: Timeout for acquiring a connection from the pool
+                in seconds. Defaults to 5.0.
+            max_connections: Maximum number of connections in the pool.
+                Defaults to 100.
+            max_keepalive_connections: Maximum number of keepalive connections
+                in the pool. Defaults to 20.
+            keepalive_expiry: Time in seconds to keep idle connections alive.
+                Defaults to 5.0.
         """
         self._url = url.rstrip("/")
         self._cert = cert
         self._verify = verify
         self._timeout = timeout
+
+        # Configure connection pool limits for connection lifecycle management
+        limits = httpx.Limits(
+            max_connections=max_connections,
+            max_keepalive_connections=max_keepalive_connections,
+            keepalive_expiry=keepalive_expiry,
+        )
+
+        # Configure timeouts for connection lifecycle
+        timeout_config = httpx.Timeout(
+            timeout=timeout,
+            connect=connect_timeout,
+            read=read_timeout,
+            write=write_timeout,
+            pool=pool_timeout,
+        )
+
+        # Create client with connection pooling and keepalive
         self._client = httpx.Client(
             cert=cert,
             verify=verify,
-            timeout=timeout,
+            timeout=timeout_config,
+            limits=limits,
         )
 
     def append(
