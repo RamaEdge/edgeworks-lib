@@ -382,24 +382,109 @@ resume_subscriptions()
 
 The SDK provides a helper function to emit health events into the Event Journal. Health events are the **preferred mechanism** for reporting adapter and system health status.
 
-### Emitting Health Events
+### Health Taxonomy
 
-Use `emit_health_event()` to create and append health events:
+The SDK defines a standardized health taxonomy with states and reasons to ensure consistent health reporting across adapters.
+
+#### Health States
+
+The SDK provides four standardized health states:
+
+- **`HealthState.OK`**: System is operating normally
+- **`HealthState.DEGRADED`**: System is operating but with reduced functionality
+- **`HealthState.PAUSED`**: System is intentionally paused (not processing events)
+- **`HealthState.ERROR`**: System is in an error state and cannot operate normally
+
+#### Health Reasons
+
+Health reasons provide context for why a particular health state is reported. Each reason is associated with a primary health state:
+
+**OK State Reasons:**
+- `HealthReason.ALL_SYSTEMS_OPERATIONAL`: All systems are functioning normally
+- `HealthReason.NORMAL_OPERATION`: Normal operational state
+
+**DEGRADED State Reasons:**
+- `HealthReason.JOURNAL_UNAVAILABLE`: Event Journal is temporarily unavailable
+- `HealthReason.DISK_PRESSURE`: Journal is experiencing disk pressure
+- `HealthReason.BACKPRESSURE_ACTIVE`: Journal is under general pressure
+- `HealthReason.DEVICE_CONNECTION_DEGRADED`: Device connection is degraded but functional
+- `HealthReason.PARTIAL_FUNCTIONALITY`: Only partial functionality is available
+- `HealthReason.HIGH_LATENCY`: System is experiencing high latency
+
+**PAUSED State Reasons:**
+- `HealthReason.INTENTIONALLY_PAUSED`: System is intentionally paused
+- `HealthReason.MAINTENANCE_MODE`: System is in maintenance mode
+- `HealthReason.CONFIGURATION_UPDATE`: System is paused for configuration update
+
+**ERROR State Reasons:**
+- `HealthReason.DEVICE_CONNECTION_LOST`: Connection to device has been lost
+- `HealthReason.AUTHENTICATION_FAILED`: Authentication has failed
+- `HealthReason.CONFIGURATION_ERROR`: Configuration error detected
+- `HealthReason.RUNTIME_ERROR`: Runtime error occurred
+- `HealthReason.JOURNAL_ERROR`: Error communicating with Event Journal
+
+#### Using the Health Taxonomy
 
 ```python
-from edgeworks_sdk import JournalClient, emit_health_event
+from edgeworks_sdk import JournalClient, emit_health_event, HealthState, HealthReason
 from edgeworks_sdk.transports import HTTPTransport
 
 client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
 
-# Emit a healthy status
+# Use standardized health states and reasons
 result = emit_health_event(
     client,
     edge_id="edge-01",
     device_id="adapter-health",
     adapter_id="opcua-adapter",
     interface="opcua",
-    status="healthy",
+    status=HealthState.OK,
+    reason=HealthReason.ALL_SYSTEMS_OPERATIONAL,
+    details={"uptime_seconds": 3600, "connected_devices": 5}
+)
+
+# Legacy string values are still supported for backward compatibility
+result = emit_health_event(
+    client,
+    edge_id="edge-01",
+    device_id="adapter-health",
+    adapter_id="opcua-adapter",
+    interface="opcua",
+    status="healthy",  # Legacy string value
+    reason="journal_unavailable"  # Legacy string value
+)
+```
+
+#### Getting State for Reason
+
+You can get the primary health state associated with a reason:
+
+```python
+from edgeworks_sdk.helpers.health_taxonomy import HealthReason, get_state_for_reason
+
+state = get_state_for_reason(HealthReason.JOURNAL_UNAVAILABLE)
+# Returns: HealthState.DEGRADED
+```
+
+### Emitting Health Events
+
+Use `emit_health_event()` to create and append health events:
+
+```python
+from edgeworks_sdk import JournalClient, emit_health_event, HealthState, HealthReason
+from edgeworks_sdk.transports import HTTPTransport
+
+client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
+
+# Emit a healthy status using standardized taxonomy
+result = emit_health_event(
+    client,
+    edge_id="edge-01",
+    device_id="adapter-health",
+    adapter_id="opcua-adapter",
+    interface="opcua",
+    status=HealthState.OK,
+    reason=HealthReason.ALL_SYSTEMS_OPERATIONAL,
     details={"uptime_seconds": 3600, "connected_devices": 5}
 )
 print(f"Health event appended at offset {result.offset}")
@@ -412,15 +497,15 @@ print(f"Health event appended at offset {result.offset}")
 - **device_id**: Identifier for the device or data source (typically the adapter itself for health events)
 - **adapter_id**: Identifier for the adapter instance
 - **interface**: Interface type (e.g., 'opcua', 'modbus', 'http', 'file')
-- **status**: Health status (e.g., 'healthy', 'degraded', 'unhealthy')
-- **reason**: Optional reason for the health status (e.g., 'journal_unavailable', 'device_connection_lost')
+- **status**: Health status. Can be a `HealthState` enum value (recommended) or a string for backward compatibility. Standard states: `HealthState.OK`, `HealthState.DEGRADED`, `HealthState.PAUSED`, `HealthState.ERROR`
+- **reason**: Optional reason for the health status. Can be a `HealthReason` enum value (recommended) or a string for backward compatibility. See health taxonomy section for standard reasons.
 - **details**: Optional dictionary with additional health information (e.g., uptime_seconds, connected_devices, error_count)
 - **schema_version**: Schema version for the event envelope (default: "1.0")
 
 ### Example: Emitting Health Event on Backpressure
 
 ```python
-from edgeworks_sdk import JournalClient, emit_health_event, BackpressureError
+from edgeworks_sdk import JournalClient, emit_health_event, BackpressureError, HealthState, HealthReason
 from edgeworks_sdk.transports import HTTPTransport
 
 client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
@@ -435,8 +520,8 @@ except BackpressureError:
         device_id="adapter-health",
         adapter_id="opcua-adapter",
         interface="opcua",
-        status="degraded",
-        reason="journal_unavailable"
+        status=HealthState.DEGRADED,
+        reason=HealthReason.JOURNAL_UNAVAILABLE
     )
 ```
 
@@ -444,7 +529,7 @@ except BackpressureError:
 
 ```python
 import time
-from edgeworks_sdk import JournalClient, emit_health_event
+from edgeworks_sdk import JournalClient, emit_health_event, HealthState, HealthReason
 from edgeworks_sdk.transports import HTTPTransport
 
 client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
@@ -459,7 +544,8 @@ while True:
         device_id="adapter-health",
         adapter_id="opcua-adapter",
         interface="opcua",
-        status="healthy",
+        status=HealthState.OK,
+        reason=HealthReason.NORMAL_OPERATION,
         details={
             "uptime_seconds": int(uptime),
             "connected_devices": get_connected_device_count(),

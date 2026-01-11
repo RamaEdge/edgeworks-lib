@@ -355,3 +355,108 @@ class TestEmitHealthEvent:
         # Verify payload is a dict (not None, not empty)
         assert isinstance(payload, dict)
         assert len(payload) >= 1  # At least status
+
+    def test_emit_health_event_with_health_state_enum(self):
+        """Test health event emission with HealthState enum."""
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        client = JournalClient(transport=mock_transport)
+
+        from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
+
+        with patch("time.sleep"), patch(
+            "edgeworks_sdk.helpers.health.datetime"
+        ) as mock_datetime:
+            mock_datetime.now.return_value = datetime(
+                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
+            )
+            mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
+
+            result = emit_health_event(
+                client,
+                edge_id="edge-01",
+                device_id="adapter-health",
+                adapter_id="opcua-adapter",
+                interface="opcua",
+                status=HealthState.OK,
+                reason=HealthReason.ALL_SYSTEMS_OPERATIONAL,
+            )
+
+        assert result.offset == 42
+        call_args = mock_transport.append.call_args
+        event = call_args[0][0]
+        assert event["payload"]["status"] == "ok"
+        assert event["payload"]["reason"] == "all_systems_operational"
+
+    def test_emit_health_event_with_health_state_degraded(self):
+        """Test health event emission with DEGRADED state."""
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        client = JournalClient(transport=mock_transport)
+
+        from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
+
+        with patch("time.sleep"), patch(
+            "edgeworks_sdk.helpers.health.datetime"
+        ) as mock_datetime:
+            mock_datetime.now.return_value = datetime(
+                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
+            )
+            mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
+
+            emit_health_event(
+                client,
+                edge_id="edge-01",
+                device_id="adapter-health",
+                adapter_id="opcua-adapter",
+                interface="opcua",
+                status=HealthState.DEGRADED,
+                reason=HealthReason.JOURNAL_UNAVAILABLE,
+            )
+
+        call_args = mock_transport.append.call_args
+        event = call_args[0][0]
+        assert event["payload"]["status"] == "degraded"
+        assert event["payload"]["reason"] == "journal_unavailable"
+
+    def test_emit_health_event_backward_compatibility_strings(self):
+        """Test that legacy string values still work for backward compatibility."""
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        client = JournalClient(transport=mock_transport)
+
+        with patch("time.sleep"), patch(
+            "edgeworks_sdk.helpers.health.datetime"
+        ) as mock_datetime:
+            mock_datetime.now.return_value = datetime(
+                2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC
+            )
+            mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
+
+            # Test legacy string values
+            emit_health_event(
+                client,
+                edge_id="edge-01",
+                device_id="adapter-health",
+                adapter_id="opcua-adapter",
+                interface="opcua",
+                status="healthy",  # Legacy string
+                reason="normal_operation",  # Legacy string
+            )
+
+        call_args = mock_transport.append.call_args
+        event = call_args[0][0]
+        assert event["payload"]["status"] == "healthy"
+        assert event["payload"]["reason"] == "normal_operation"

@@ -16,8 +16,11 @@ from edgeworks_sdk.core import (
     TransportError,
 )
 from edgeworks_sdk.helpers import (
+    HealthReason,
+    HealthState,
     ProbesServer,
     emit_health_event,
+    get_state_for_reason,
     get_throttle_delay,
     should_pause,
     throttle_polling,
@@ -36,6 +39,9 @@ __all__ = [
     "PermanentError",
     "JournalError",
     "BackpressureError",
+    "HealthState",
+    "HealthReason",
+    "get_state_for_reason",
     "emit_health_event",
     "get_throttle_delay",
     "should_pause",
