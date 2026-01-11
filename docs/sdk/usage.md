@@ -9,6 +9,8 @@ This guide explains how to use the EdgeWorks Adapter SDK in your adapters to app
 - [Appending Events](#appending-events)
 - [Error Handling](#error-handling)
 - [Backpressure Handling](#backpressure-handling)
+- [Health Events](#health-events)
+- [HTTP Probes (Optional)](#http-probes-optional)
 - [Best Practices](#best-practices)
 - [Examples](#examples)
 
@@ -248,7 +250,16 @@ except BackpressureError as e:
     
     # Options:
     # 1. Emit a health event
-    emit_health_event("journal_unavailable")
+    from edgeworks_sdk import emit_health_event
+    emit_health_event(
+        client,
+        edge_id="edge-01",
+        device_id="adapter-health",
+        adapter_id="opcua-adapter",
+        interface="opcua",
+        status="degraded",
+        reason="journal_unavailable"
+    )
     
     # 2. Pause operations
     pause_operations()
@@ -345,7 +356,16 @@ if wait_for_ready(client, check_interval=1.0, timeout=60.0):
 else:
     # Timeout reached, Journal still not ready
     logger.warning("Journal not ready after 60 seconds")
-    emit_health_event("journal_unavailable")
+    from edgeworks_sdk import emit_health_event
+    emit_health_event(
+        client,
+        edge_id="edge-01",
+        device_id="adapter-health",
+        adapter_id="opcua-adapter",
+        interface="opcua",
+        status="degraded",
+        reason="journal_unavailable"
+    )
 ```
 
 Wait indefinitely (until Journal becomes ready):
@@ -355,6 +375,108 @@ Wait indefinitely (until Journal becomes ready):
 wait_for_ready(client, check_interval=1.0, timeout=None)
 resume_subscriptions()
 ```
+
+---
+
+## Health Events
+
+The SDK provides a helper function to emit health events into the Event Journal. Health events are the **preferred mechanism** for reporting adapter and system health status.
+
+### Emitting Health Events
+
+Use `emit_health_event()` to create and append health events:
+
+```python
+from edgeworks_sdk import JournalClient, emit_health_event
+from edgeworks_sdk.transports import HTTPTransport
+
+client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
+
+# Emit a healthy status
+result = emit_health_event(
+    client,
+    edge_id="edge-01",
+    device_id="adapter-health",
+    adapter_id="opcua-adapter",
+    interface="opcua",
+    status="healthy",
+    details={"uptime_seconds": 3600, "connected_devices": 5}
+)
+print(f"Health event appended at offset {result.offset}")
+```
+
+### Health Event Parameters
+
+- **client**: `JournalClient` instance to use for appending the event
+- **edge_id**: Identifier for the edge node
+- **device_id**: Identifier for the device or data source (typically the adapter itself for health events)
+- **adapter_id**: Identifier for the adapter instance
+- **interface**: Interface type (e.g., 'opcua', 'modbus', 'http', 'file')
+- **status**: Health status (e.g., 'healthy', 'degraded', 'unhealthy')
+- **reason**: Optional reason for the health status (e.g., 'journal_unavailable', 'device_connection_lost')
+- **details**: Optional dictionary with additional health information (e.g., uptime_seconds, connected_devices, error_count)
+- **schema_version**: Schema version for the event envelope (default: "1.0")
+
+### Example: Emitting Health Event on Backpressure
+
+```python
+from edgeworks_sdk import JournalClient, emit_health_event, BackpressureError
+from edgeworks_sdk.transports import HTTPTransport
+
+client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
+
+try:
+    result = client.append(event, idempotency_key=key)
+except BackpressureError:
+    # Emit health event when journal is unavailable
+    emit_health_event(
+        client,
+        edge_id="edge-01",
+        device_id="adapter-health",
+        adapter_id="opcua-adapter",
+        interface="opcua",
+        status="degraded",
+        reason="journal_unavailable"
+    )
+```
+
+### Example: Periodic Health Reporting
+
+```python
+import time
+from edgeworks_sdk import JournalClient, emit_health_event
+from edgeworks_sdk.transports import HTTPTransport
+
+client = JournalClient(transport=HTTPTransport(url="https://journal:8080"))
+start_time = time.time()
+
+# Emit health event every 60 seconds
+while True:
+    uptime = time.time() - start_time
+    emit_health_event(
+        client,
+        edge_id="edge-01",
+        device_id="adapter-health",
+        adapter_id="opcua-adapter",
+        interface="opcua",
+        status="healthy",
+        details={
+            "uptime_seconds": int(uptime),
+            "connected_devices": get_connected_device_count(),
+            "version": "1.0.0"
+        }
+    )
+    time.sleep(60.0)
+```
+
+### Health Event Payload Structure
+
+The health event payload includes:
+- **status** (required): Health status string
+- **reason** (optional): Reason for the status
+- **details** (optional): Additional health information merged into the payload
+
+The `observed_ts` field is automatically set to the current UTC timestamp when the event is created.
 
 ---
 

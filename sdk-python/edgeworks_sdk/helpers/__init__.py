@@ -1,5 +1,6 @@
 """Helper utilities for the EdgeWorks Adapter SDK."""
 
+from edgeworks_sdk.helpers.health import emit_health_event
 from edgeworks_sdk.helpers.throttle import (
     get_throttle_delay,
     should_pause,
@@ -14,6 +15,7 @@ except ImportError:
     ProbesServer = None  # type: ignore
 
 __all__ = [
+    "emit_health_event",
     "get_throttle_delay",
     "should_pause",
     "throttle_polling",

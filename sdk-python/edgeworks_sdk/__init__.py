@@ -17,6 +17,7 @@ from edgeworks_sdk.core import (
 )
 from edgeworks_sdk.helpers import (
     ProbesServer,
+    emit_health_event,
     get_throttle_delay,
     should_pause,
     throttle_polling,
@@ -35,6 +36,7 @@ __all__ = [
     "PermanentError",
     "JournalError",
     "BackpressureError",
+    "emit_health_event",
     "get_throttle_delay",
     "should_pause",
     "throttle_polling",
