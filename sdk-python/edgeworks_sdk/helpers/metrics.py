@@ -51,6 +51,7 @@ def _get_backpressure_gauge_callback():
     Returns:
         Callback function for ObservableGauge
     """
+
     def callback(observable_result):
         """Callback for ObservableGauge that reads current backpressure value.
 
@@ -73,6 +74,7 @@ def _get_backpressure_gauge_callback():
             # Silently ignore all errors - never fail on metrics
             # Don't log here to avoid logging errors during test teardown
             pass
+
     return callback
 
 

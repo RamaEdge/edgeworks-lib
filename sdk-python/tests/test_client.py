@@ -616,3 +616,86 @@ class TestJournalClient:
             mock_metrics.update_backpressure_state.assert_called_once_with(
                 BackpressureState.BACKPRESSURE_ACTIVE
             )
+
+    def test_client_append_injects_trace_context(self):
+        """Test that client.append() injects trace context when available."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        trace_context = {
+            "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+            "span_id": "00f067aa0ba902b7",
+            "trace_flags": "01",
+        }
+
+        expected_result = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = expected_result
+
+        client = JournalClient(transport=mock_transport)
+
+        # Mock inject_trace_context to add trace context
+        with patch("edgeworks_sdk.core.client.inject_trace_context") as mock_inject:
+            mock_inject.side_effect = lambda e: e.update({"trace": trace_context}) or e
+
+            result = client.append(event)
+
+            assert result == expected_result
+            # Verify trace context was injected
+            mock_inject.assert_called_once()
+            # Verify the event passed to transport has trace context
+            call_args = mock_transport.append.call_args
+            assert call_args is not None
+            event_passed = call_args[0][0]
+            assert "trace" in event_passed
+            assert event_passed["trace"] == trace_context
+
+    def test_client_append_no_trace_context_when_none_available(self):
+        """Test that client.append() works when no trace context is available."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        expected_result = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = expected_result
+
+        client = JournalClient(transport=mock_transport)
+
+        # Mock inject_trace_context to do nothing (no trace context available)
+        with patch("edgeworks_sdk.core.client.inject_trace_context") as mock_inject:
+            mock_inject.return_value = event
+
+            result = client.append(event)
+
+            assert result == expected_result
+            # Verify inject_trace_context was called
+            mock_inject.assert_called_once_with(event)
+            # Verify the event passed to transport does not have trace context
+            call_args = mock_transport.append.call_args
+            assert call_args is not None
+            event_passed = call_args[0][0]
+            assert "trace" not in event_passed

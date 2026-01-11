@@ -12,6 +12,7 @@ This guide explains how to use the EdgeWorks Adapter SDK in your adapters to app
 - [Health Events](#health-events)
 - [HTTP Probes (Optional)](#http-probes-optional)
 - [Metrics](#metrics)
+- [Trace Context Propagation](#trace-context-propagation)
 - [Structured Logging](#structured-logging)
 - [Best Practices](#best-practices)
 - [Examples](#examples)
@@ -784,6 +785,101 @@ result = client.append(event)
 The SDK uses OpenTelemetry's global meter provider. Configure your OpenTelemetry setup before using the SDK to ensure metrics are exported to your observability backend (Prometheus, OTLP, etc.).
 
 **Note:** Metrics never fail - if metric recording encounters an error, it is silently ignored to ensure SDK operations are never affected by metrics issues.
+
+---
+
+## Trace Context Propagation
+
+The SDK automatically injects W3C Trace Context into event envelopes when an active OpenTelemetry span exists. This links device read operations to append calls in distributed traces, enabling end-to-end observability across the EdgeWorks platform.
+
+### Automatic Trace Context Injection
+
+Trace context is automatically extracted from the current OpenTelemetry span and added to the event envelope when calling `append()`. If no active span exists, the event is appended without a trace field (trace context is optional).
+
+```python
+from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+
+# Configure OpenTelemetry tracing
+tracer_provider = TracerProvider()
+tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+trace.set_tracer_provider(tracer_provider)
+
+tracer = trace.get_tracer(__name__)
+
+# Create SDK client
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Create a span for device read operation
+with tracer.start_as_current_span("device-read") as span:
+    # Read data from device
+    temperature = read_device_temperature()
+    
+    # Append event - trace context is automatically injected
+    event = {
+        "edge_id": "edge-01",
+        "device_id": "device-123",
+        "adapter_id": "opcua-adapter",
+        "interface": "opcua",
+        "event_type": "telemetry",
+        "schema_version": "1.0",
+        "observed_ts": "2026-01-08T10:15:30.123Z",
+        "payload": {"temperature": temperature}
+    }
+    
+    result = client.append(event)
+    # Event now contains trace field linking to the "device-read" span
+```
+
+### Trace Context Format
+
+The trace context follows the W3C Trace Context specification and is added to the event envelope as an optional `trace` field:
+
+```json
+{
+  "trace": {
+    "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+    "span_id": "00f067aa0ba902b7",
+    "trace_flags": "01"
+  }
+}
+```
+
+- **trace_id**: 32 lowercase hexadecimal characters (128-bit trace identifier)
+- **span_id**: 16 lowercase hexadecimal characters (64-bit span identifier)
+- **trace_flags**: 2 lowercase hexadecimal characters (sampling flags, bit 0 indicates sampled)
+
+### Manual Trace Context Injection
+
+You can also manually inject trace context if needed:
+
+```python
+from edgeworks_sdk.helpers.tracing import extract_trace_context, inject_trace_context
+
+# Extract trace context from current span
+trace_context = extract_trace_context()
+
+if trace_context:
+    # Manually add to event
+    event["trace"] = trace_context
+
+# Or use the inject function
+inject_trace_context(event)
+```
+
+### Trace Context Behavior
+
+- **Automatic**: Trace context is automatically injected when calling `client.append()` if an active span exists
+- **Optional**: If no active span exists, the event is appended without a trace field
+- **Non-blocking**: Trace extraction never fails - if extraction encounters an error, the event is appended without trace context
+- **Preserved**: If an event already contains a trace field, it is not overwritten
+
+**Note:** Trace context extraction never fails - if extraction encounters an error, it is silently ignored to ensure SDK operations are never affected by tracing issues.
 
 ---
 

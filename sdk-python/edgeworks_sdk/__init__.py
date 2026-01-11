@@ -20,8 +20,10 @@ from edgeworks_sdk.helpers import (
     HealthState,
     ProbesServer,
     emit_health_event,
+    extract_trace_context,
     get_state_for_reason,
     get_throttle_delay,
+    inject_trace_context,
     should_pause,
     throttle_polling,
     wait_for_ready,
@@ -51,4 +53,6 @@ __all__ = [
     "ProbesServer",
     "SDKMetrics",
     "get_metrics",
+    "extract_trace_context",
+    "inject_trace_context",
 ]

@@ -17,6 +17,10 @@ from edgeworks_sdk.helpers.throttle import (
     throttle_polling,
     wait_for_ready,
 )
+from edgeworks_sdk.helpers.tracing import (
+    extract_trace_context,
+    inject_trace_context,
+)
 
 try:
     from edgeworks_sdk.helpers.probes import ProbesServer
@@ -37,4 +41,6 @@ __all__ = [
     "get_logger",
     "extract_correlation_ids",
     "CorrelationLoggerAdapter",
+    "extract_trace_context",
+    "inject_trace_context",
 ]

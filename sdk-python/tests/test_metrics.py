@@ -123,9 +123,7 @@ class TestSDKMetrics:
         metrics = SDKMetrics()
 
         with patch("edgeworks_sdk.helpers.metrics._events_appended_counter") as mock_counter:
-            with patch(
-                "edgeworks_sdk.helpers.metrics._append_latency_histogram"
-            ) as mock_histogram:
+            with patch("edgeworks_sdk.helpers.metrics._append_latency_histogram") as mock_histogram:
                 with patch(
                     "edgeworks_sdk.helpers.metrics._append_failures_counter"
                 ) as mock_failures:

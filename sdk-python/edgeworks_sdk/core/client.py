@@ -18,6 +18,7 @@ from edgeworks_sdk.core.exceptions import BackpressureError, TransientError
 from edgeworks_sdk.core.transport import JournalTransport
 from edgeworks_sdk.helpers.logging import extract_correlation_ids, get_logger
 from edgeworks_sdk.helpers.metrics import get_metrics
+from edgeworks_sdk.helpers.tracing import inject_trace_context
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
 
@@ -131,6 +132,10 @@ class JournalClient:
                 the Journal has been unavailable or under pressure for too long.
             TransportError: For other transport-level failures (fallback).
         """
+        # Inject trace context from current OpenTelemetry span (if any)
+        # This links device read → append call in traces
+        inject_trace_context(event)
+
         # Extract correlation IDs from event for logging
         correlation_ids = extract_correlation_ids(event)
         logger = get_logger(
