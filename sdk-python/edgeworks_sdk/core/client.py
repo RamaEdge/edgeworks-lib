@@ -17,6 +17,7 @@ from edgeworks_sdk.config import (
 from edgeworks_sdk.core.exceptions import BackpressureError, TransientError
 from edgeworks_sdk.core.transport import JournalTransport
 from edgeworks_sdk.helpers.logging import extract_correlation_ids, get_logger
+from edgeworks_sdk.helpers.metrics import get_metrics
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
 
@@ -147,9 +148,12 @@ class JournalClient:
 
         # Check backpressure state and block if necessary
         start_time = time.time()
+        metrics = get_metrics()
         while True:
             try:
                 state = self._transport.get_backpressure_state()
+                # Update backpressure gauge
+                metrics.update_backpressure_state(state)
                 if state == BackpressureState.OK:
                     # Journal is healthy, proceed with append
                     break
@@ -184,6 +188,10 @@ class JournalClient:
         while True:
             try:
                 result = self._transport.append(event, idempotency_key=idempotency_key)
+                # Record successful append metrics
+                append_latency_ms = (time.time() - append_start_time) * 1000.0
+                metrics.record_event_appended()
+                metrics.record_append_latency(append_latency_ms)
                 logger.debug(f"Event appended successfully at offset {result.offset}")
                 return result
             except BackpressureError as e:
@@ -195,6 +203,8 @@ class JournalClient:
                         f"Journal backpressure persisted for {elapsed:.1f}s "
                         f"(max_block_time={self._max_block_time}s). Original error: {e}"
                     )
+                    # Record failure metric
+                    metrics.record_append_failure()
                     raise BackpressureError(
                         f"Journal backpressure persisted for {elapsed:.1f}s "
                         f"(max_block_time={self._max_block_time}s). "
@@ -221,12 +231,18 @@ class JournalClient:
                     attempt += 1
                     # Continue to next retry attempt with same idempotency key
                     continue
-                # All retries exhausted, raise the last error
+                # All retries exhausted, record failure and raise the last error
                 logger.error(f"All retry attempts exhausted: {e}")
+                metrics.record_append_failure()
+                raise
+            except Exception:
+                # Catch any other exceptions (permanent errors, etc.) and record failure
+                metrics.record_append_failure()
                 raise
 
         # This should never be reached, but type checker needs it
         if last_error:
+            metrics.record_append_failure()
             raise last_error
         raise RuntimeError("Unexpected error in append retry logic")
 
@@ -262,4 +278,8 @@ class JournalClient:
             ... elif state == BackpressureState.DISK_PRESSURE:
             ...     # Significantly reduce ingest rate
         """
-        return self._transport.get_backpressure_state()
+        state = self._transport.get_backpressure_state()
+        # Update backpressure gauge
+        metrics = get_metrics()
+        metrics.update_backpressure_state(state)
+        return state

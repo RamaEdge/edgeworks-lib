@@ -26,6 +26,7 @@ from edgeworks_sdk.helpers import (
     throttle_polling,
     wait_for_ready,
 )
+from edgeworks_sdk.helpers.metrics import SDKMetrics, get_metrics
 from edgeworks_sdk.models import AppendResult, BackpressureState
 
 __all__ = [
@@ -48,4 +49,6 @@ __all__ = [
     "throttle_polling",
     "wait_for_ready",
     "ProbesServer",
+    "SDKMetrics",
+    "get_metrics",
 ]

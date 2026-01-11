@@ -11,6 +11,7 @@ This guide explains how to use the EdgeWorks Adapter SDK in your adapters to app
 - [Backpressure Handling](#backpressure-handling)
 - [Health Events](#health-events)
 - [HTTP Probes (Optional)](#http-probes-optional)
+- [Metrics](#metrics)
 - [Structured Logging](#structured-logging)
 - [Best Practices](#best-practices)
 - [Examples](#examples)
@@ -712,6 +713,77 @@ try:
 except KeyboardInterrupt:
     shutdown_handler(None, None)
 ```
+
+---
+
+## Metrics
+
+The SDK automatically instruments all operations with OpenTelemetry metrics. Metrics are emitted automatically when using the SDK - no additional configuration is required.
+
+### Available Metrics
+
+The SDK exports the following metrics:
+
+| Metric Name | Type | Description |
+|------------|------|-------------|
+| `events_appended_total` | Counter | Total number of events successfully appended to the Event Journal |
+| `append_latency_ms` | Histogram | Latency of append operations in milliseconds |
+| `append_failures_total` | Counter | Total number of failed append operations |
+| `backpressure_active` | Gauge | Indicates if backpressure is currently active (1) or not (0) |
+
+### Metric Details
+
+**events_appended_total**
+- Incremented on every successful `append()` call
+- No labels/attributes
+
+**append_latency_ms**
+- Recorded for every append operation (successful or failed)
+- Measured from the start of the append attempt until completion
+- Includes retry time and backpressure blocking time
+
+**append_failures_total**
+- Incremented when an append operation fails after all retries are exhausted
+- Includes both transient and permanent errors
+
+**backpressure_active**
+- Set to 1 when backpressure is active (BACKPRESSURE_ACTIVE, JOURNAL_UNAVAILABLE, or DISK_PRESSURE)
+- Set to 0 when backpressure is not active (OK state)
+- Updated automatically when checking backpressure state
+
+### Using Metrics
+
+Metrics are automatically emitted when using the SDK. To collect and export metrics, configure an OpenTelemetry metrics exporter:
+
+```python
+from opentelemetry import metrics
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+from opentelemetry.exporter.prometheus import PrometheusMetricReader
+
+# Configure OpenTelemetry metrics exporter (example with Prometheus)
+from opentelemetry.exporter.prometheus import PrometheusMetricReader
+
+reader = PrometheusMetricReader()
+provider = MeterProvider(metric_readers=[reader])
+metrics.set_meter_provider(provider)
+
+# Now use the SDK - metrics will be automatically collected
+from edgeworks_sdk import JournalClient
+from edgeworks_sdk.transports import HTTPTransport
+
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Metrics are automatically recorded for all operations
+result = client.append(event)
+```
+
+### Metric Collection
+
+The SDK uses OpenTelemetry's global meter provider. Configure your OpenTelemetry setup before using the SDK to ensure metrics are exported to your observability backend (Prometheus, OTLP, etc.).
+
+**Note:** Metrics never fail - if metric recording encounters an error, it is silently ignored to ensure SDK operations are never affected by metrics issues.
 
 ---
 

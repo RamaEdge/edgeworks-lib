@@ -526,3 +526,93 @@ class TestJournalClient:
         mock_transport.append.side_effect = JournalError("Validation error")
         with pytest.raises(JournalError):
             client.append(event)
+
+    def test_client_append_records_metrics_on_success(self):
+        """Test that metrics are recorded on successful append."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        expected_result = AppendResult(
+            offset=42, ingested_ts="2026-01-08T10:15:30.456Z", status="success"
+        )
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.return_value = expected_result
+
+        client = JournalClient(transport=mock_transport)
+
+        # Patch get_metrics at the point where it's used in client.py
+        with patch("edgeworks_sdk.core.client.get_metrics") as mock_get_metrics:
+            mock_metrics = Mock()
+            mock_get_metrics.return_value = mock_metrics
+
+            result = client.append(event)
+
+            assert result == expected_result
+            # Verify metrics were called
+            mock_metrics.record_event_appended.assert_called_once()
+            mock_metrics.record_append_latency.assert_called_once()
+            # Latency should be a positive number
+            call_args = mock_metrics.record_append_latency.call_args[0][0]
+            assert call_args >= 0
+
+    def test_client_append_records_failure_metrics(self):
+        """Test that failure metrics are recorded on append failure."""
+        event = {
+            "edge_id": "edge-01",
+            "device_id": "device-123",
+            "adapter_id": "test-adapter",
+            "interface": "test",
+            "event_type": "telemetry",
+            "schema_version": "1.0",
+            "observed_ts": "2026-01-08T10:15:30.123Z",
+            "payload": {},
+        }
+
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.OK
+        mock_transport.append.side_effect = JournalError("Validation error")
+
+        client = JournalClient(transport=mock_transport, max_retries=0)
+
+        # Patch get_metrics at the point where it's used in client.py
+        with patch("edgeworks_sdk.core.client.get_metrics") as mock_get_metrics:
+            mock_metrics = Mock()
+            mock_get_metrics.return_value = mock_metrics
+
+            with pytest.raises(JournalError):
+                client.append(event)
+
+            # Verify failure metric was called
+            mock_metrics.record_append_failure.assert_called_once()
+            # Success metrics should not be called
+            mock_metrics.record_event_appended.assert_not_called()
+
+    def test_client_get_backpressure_state_updates_metrics(self):
+        """Test that get_backpressure_state updates backpressure metrics."""
+        mock_transport = Mock(spec=JournalTransport)
+        mock_transport.get_backpressure_state.return_value = BackpressureState.BACKPRESSURE_ACTIVE
+
+        client = JournalClient(transport=mock_transport)
+
+        # Patch get_metrics at the point where it's used in client.py
+        with patch("edgeworks_sdk.core.client.get_metrics") as mock_get_metrics:
+            mock_metrics = Mock()
+            mock_get_metrics.return_value = mock_metrics
+
+            state = client.get_backpressure_state()
+
+            assert state == BackpressureState.BACKPRESSURE_ACTIVE
+            # Verify metrics were updated
+            mock_metrics.update_backpressure_state.assert_called_once_with(
+                BackpressureState.BACKPRESSURE_ACTIVE
+            )
