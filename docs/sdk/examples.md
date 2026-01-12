@@ -10,7 +10,23 @@ This guide provides complete code examples for common adapter patterns.
 
 ---
 
+## Quick Start
 
+For complete, runnable "hello adapter" examples, see the [Examples Directory](../../examples/README.md):
+
+- **[OPC UA Adapter](../../examples/opcua_adapter.py)** - Complete OPC UA telemetry example
+- **[Modbus Adapter](../../examples/modbus_adapter.py)** - Complete Modbus polling example
+- **[HTTP Ingest Adapter](../../examples/http_adapter.py)** - Complete HTTP ingest example
+
+These examples demonstrate:
+- SDK client initialization
+- Event envelope construction
+- Append operations with error handling
+- Backpressure handling
+- Health event emission
+- Idempotency key generation
+
+---
 
 ## OPC UA Adapter Example
 
