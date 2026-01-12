@@ -662,5 +662,3 @@ class TestHTTPTransportServiceAccount:
                 call_args = mock_client.get.call_args
                 headers = call_args[1]["headers"]
                 assert "Authorization" not in headers
-
-

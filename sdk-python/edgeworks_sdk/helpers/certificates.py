@@ -54,9 +54,7 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
             "The SDK refuses to start without valid identity configuration."
         )
     if not cert_file.is_file():
-        raise CertificateError(
-            f"Client certificate path is not a file: {cert_path}."
-        )
+        raise CertificateError(f"Client certificate path is not a file: {cert_path}.")
 
     # Check if key file exists and is readable
     key_file = Path(key_path)
@@ -66,9 +64,7 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
             "The SDK refuses to start without valid identity configuration."
         )
     if not key_file.is_file():
-        raise CertificateError(
-            f"Client private key path is not a file: {key_path}."
-        )
+        raise CertificateError(f"Client private key path is not a file: {key_path}.")
 
     # Validate certificate and key format and that they match
     try:
@@ -86,10 +82,7 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
         ) from e
     except OSError as e:
         raise CertificateError(
-            f"Failed to read certificate files: {e}. "
-            f"cert={cert_path}, key={key_path}"
+            f"Failed to read certificate files: {e}. cert={cert_path}, key={key_path}"
         ) from e
 
-    logger.info(
-        f"Validated client certificates: cert={cert_path}, key={key_path}"
-    )
+    logger.info(f"Validated client certificates: cert={cert_path}, key={key_path}")

@@ -14,16 +14,12 @@ class TestValidateCertificates:
 
     def test_validate_certificates_missing_both_paths(self):
         """Test validate_certificates() raises error when both paths are missing."""
-        with pytest.raises(
-            CertificateError, match="Client certificate and key paths are required"
-        ):
+        with pytest.raises(CertificateError, match="Client certificate and key paths are required"):
             validate_certificates(None, None)
 
     def test_validate_certificates_empty_paths(self):
         """Test validate_certificates() raises error when paths are empty strings."""
-        with pytest.raises(
-            CertificateError, match="Client certificate and key paths are required"
-        ):
+        with pytest.raises(CertificateError, match="Client certificate and key paths are required"):
             validate_certificates("", "")
 
     def test_validate_certificates_missing_cert_file(self):

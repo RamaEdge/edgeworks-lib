@@ -12,6 +12,7 @@ from edgeworks_sdk.helpers.logging import (
     extract_correlation_ids,
     get_logger,
 )
+from edgeworks_sdk.helpers.secrets import SecretError, read_secret, read_secret_required
 from edgeworks_sdk.helpers.throttle import (
     get_throttle_delay,
     should_pause,
@@ -45,4 +46,7 @@ __all__ = [
     "CorrelationLoggerAdapter",
     "extract_trace_context",
     "inject_trace_context",
+    "SecretError",
+    "read_secret",
+    "read_secret_required",
 ]

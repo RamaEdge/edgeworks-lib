@@ -73,8 +73,7 @@ def handle_http_error(
                 f"Journal rejected {operation} (permanent): {status_code} - {error.response.text}"
             )
             error_msg = (
-                f"Journal rejected {operation} (permanent): "
-                f"{status_code} - {error.response.text}"
+                f"Journal rejected {operation} (permanent): {status_code} - {error.response.text}"
             )
             if use_transport_error_for_4xx:
                 raise TransportError(error_msg) from error
@@ -131,9 +130,7 @@ def parse_append_response(response: httpx.Response, logger: Any) -> AppendResult
         status = data.get("status", "success")
     except KeyError as e:
         # Missing required fields means we don't have a durable ack
-        logger.error(
-            f"Invalid response format from Journal: missing required field '{e.args[0]}'"
-        )
+        logger.error(f"Invalid response format from Journal: missing required field '{e.args[0]}'")
         raise TransportError(
             f"Invalid response format from Journal: missing required field '{e.args[0]}'"
         ) from e
@@ -179,9 +176,7 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
     # Extract state from response
     state_str = data.get("state", "")
     if not state_str or not isinstance(state_str, str):
-        logger.error(
-            "Invalid response format from Journal: missing or invalid 'state' field"
-        )
+        logger.error("Invalid response format from Journal: missing or invalid 'state' field")
         raise TransportError(
             "Invalid response format from Journal: missing or invalid 'state' field"
         )
@@ -195,6 +190,4 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
     except ValueError:
         # If state is not recognized, raise error
         logger.error(f"Unknown backpressure state from Journal: {state_str}")
-        raise TransportError(
-            f"Unknown backpressure state from Journal: {state_str}"
-        ) from None
+        raise TransportError(f"Unknown backpressure state from Journal: {state_str}") from None
