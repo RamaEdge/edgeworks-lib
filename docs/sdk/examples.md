@@ -175,6 +175,7 @@ def ingest():
 
 ## Related Documentation
 
+- [How to Build an Adapter](./how-to-build-an-adapter.md) - Step-by-step guide with templates
 - [Quick Start Guide](./usage.md#quick-start) - Get started with the SDK
 - [Configuration](./configuration.md) - SDK configuration options
 - [Appending Events](./appending-events.md) - How to append events
