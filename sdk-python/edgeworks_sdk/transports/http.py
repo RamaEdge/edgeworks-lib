@@ -4,7 +4,6 @@ This module provides an HTTP-based transport implementation using mTLS
 for secure communication with the Event Journal.
 """
 
-import json
 from typing import Any
 
 import httpx
@@ -19,17 +18,17 @@ from edgeworks_sdk.config import (
     DEFAULT_TIMEOUT,
     DEFAULT_WRITE_TIMEOUT,
 )
-from edgeworks_sdk.core.exceptions import (
-    BackpressureError,
-    JournalError,
-    TransientError,
-    TransportError,
-)
 from edgeworks_sdk.core.transport import JournalTransport
+from edgeworks_sdk.helpers.auth import ServiceAccountTokenManager
 from edgeworks_sdk.helpers.certificates import CertificateError, validate_certificates
 from edgeworks_sdk.helpers.logging import extract_correlation_ids, get_logger
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
+from edgeworks_sdk.transports.http_helpers import (
+    handle_http_error,
+    parse_append_response,
+    parse_backpressure_response,
+)
 
 
 class HTTPTransport(JournalTransport):
@@ -128,6 +127,7 @@ class HTTPTransport(JournalTransport):
         self._logger = get_logger(
             __name__, edge_id=edge_id, device_id=device_id, adapter_id=adapter_id
         )
+        self._auth_manager = ServiceAccountTokenManager()
 
         # Handle certificate configuration
         # Support both old (cert tuple) and new (cert_path/key_path) APIs
@@ -245,6 +245,8 @@ class HTTPTransport(JournalTransport):
         headers = {"Content-Type": "application/json"}
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
+        # Add ServiceAccount token if available
+        headers.update(self._auth_manager.get_auth_headers())
 
         try:
             logger.debug(f"Appending event to {url}")
@@ -254,87 +256,11 @@ class HTTPTransport(JournalTransport):
                 headers=headers,
             )
             response.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            status_code = e.response.status_code
-            # 5xx errors are transient (server errors, temporary unavailability)
-            if status_code >= 500:
-                # Check for specific backpressure indicators
-                if status_code == 503:  # Service Unavailable
-                    logger.warning(f"Journal unavailable: {status_code} - {e.response.text}")
-                    raise BackpressureError(
-                        f"Journal unavailable: {status_code} - {e.response.text}"
-                    ) from e
-                logger.warning(
-                    f"Journal service error (retryable): {status_code} - {e.response.text}"
-                )
-                raise TransientError(
-                    f"Journal service error (retryable): {status_code} - {e.response.text}"
-                ) from e
-            # 429 Too Many Requests indicates backpressure
-            elif status_code == 429:
-                logger.warning(f"Journal rate limited: {status_code} - {e.response.text}")
-                raise BackpressureError(
-                    f"Journal rate limited: {status_code} - {e.response.text}"
-                ) from e
-            # 4xx errors are permanent (client errors, validation failures)
-            else:
-                logger.error(
-                    f"Journal rejected event (permanent): {status_code} - {e.response.text}"
-                )
-                raise JournalError(
-                    f"Journal rejected event (permanent): {status_code} - {e.response.text}"
-                ) from e
-        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
-            # Connection errors are transient
-            logger.warning(f"Connection failed (retryable): {e}")
-            raise TransientError(f"Connection failed (retryable): {e}") from e
-        except httpx.TimeoutException as e:
-            # Timeouts are transient
-            logger.warning(f"Request timeout (retryable): {e}")
-            raise TransientError(f"Request timeout (retryable): {e}") from e
         except httpx.HTTPError as e:
-            # Other HTTP errors are transient
-            logger.warning(f"HTTP transport error (retryable): {e}")
-            raise TransientError(f"HTTP transport error (retryable): {e}") from e
+            handle_http_error(e, logger, operation="event append")
 
-        # Parse response - this must succeed for the append to be considered successful
-        try:
-            data = response.json()
-        except json.JSONDecodeError as e:
-            # Invalid JSON response is a transport error (should not happen)
-            logger.error(f"Invalid JSON response from Journal: {e}")
-            raise TransportError(f"Invalid JSON response from Journal: {e}") from e
-
-        # Validate response is a dictionary
-        if not isinstance(data, dict):
-            logger.error(
-                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
-            )
-            raise TransportError(
-                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
-            )
-
-        # Validate required fields - ensure we have a complete, durable acknowledgment
-        try:
-            offset = data["offset"]
-            ingested_ts = data["ingested_ts"]
-            status = data.get("status", "success")
-        except KeyError as e:
-            # Missing required fields means we don't have a durable ack
-            logger.error(
-                f"Invalid response format from Journal: missing required field '{e.args[0]}'"
-            )
-            raise TransportError(
-                f"Invalid response format from Journal: missing required field '{e.args[0]}'"
-            ) from e
-
-        logger.debug(f"Event appended successfully at offset {offset}")
-        # Only return AppendResult after we have confirmed durable acknowledgment
-        return AppendResult(
-            offset=offset,
-            ingested_ts=ingested_ts,
-            status=status,
-        )
+        # Parse and validate response
+        return parse_append_response(response, logger)
 
     def close(self) -> None:
         """Close the HTTP client and release resources."""
@@ -364,77 +290,16 @@ class HTTPTransport(JournalTransport):
             TransportError: For other transport-level failures (fallback).
         """
         url = f"{self._url}/v1/backpressure"
+        headers = self._auth_manager.get_auth_headers()
 
         try:
             self._logger.debug(f"Querying backpressure state from {url}")
-            response = self._client.get(url)
+            response = self._client.get(url, headers=headers)
             response.raise_for_status()
-        except httpx.HTTPStatusError as e:
-            status_code = e.response.status_code
-            # 5xx errors are transient (server errors, temporary unavailability)
-            if status_code >= 500:
-                self._logger.warning(
-                    f"Journal service error (retryable): {status_code} - {e.response.text}"
-                )
-                raise TransientError(
-                    f"Journal service error (retryable): {status_code} - {e.response.text}"
-                ) from e
-            # 4xx errors are permanent (client errors)
-            else:
-                self._logger.error(
-                    f"Journal rejected backpressure query (permanent): "
-                    f"{status_code} - {e.response.text}"
-                )
-                raise TransportError(
-                    f"Journal rejected backpressure query (permanent): "
-                    f"{status_code} - {e.response.text}"
-                ) from e
-        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
-            # Connection errors are transient, but indicate journal is unavailable
-            self._logger.warning(f"Connection failed (retryable): {e}")
-            raise TransientError(f"Connection failed (retryable): {e}") from e
-        except httpx.TimeoutException as e:
-            # Timeouts are transient
-            self._logger.warning(f"Request timeout (retryable): {e}")
-            raise TransientError(f"Request timeout (retryable): {e}") from e
         except httpx.HTTPError as e:
-            # Other HTTP errors are transient
-            self._logger.warning(f"HTTP transport error (retryable): {e}")
-            raise TransientError(f"HTTP transport error (retryable): {e}") from e
-
-        # Parse response
-        try:
-            data = response.json()
-        except (json.JSONDecodeError, ValueError) as e:
-            self._logger.error(f"Invalid JSON response from Journal: {e}")
-            raise TransportError(f"Invalid JSON response from Journal: {e}") from e
-
-        # Validate response is a dictionary
-        if not isinstance(data, dict):
-            self._logger.error(
-                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
-            )
-            raise TransportError(
-                f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
+            handle_http_error(
+                e, self._logger, operation="backpressure query", use_transport_error_for_4xx=True
             )
 
-        # Extract state from response
-        state_str = data.get("state", "")
-        if not state_str or not isinstance(state_str, str):
-            self._logger.error(
-                "Invalid response format from Journal: missing or invalid 'state' field"
-            )
-            raise TransportError(
-                "Invalid response format from Journal: missing or invalid 'state' field"
-            )
-
-        state_str = state_str.upper()
-        # Map string to BackpressureState enum
-        try:
-            state = BackpressureState(state_str)
-            self._logger.debug(f"Backpressure state: {state.value}")
-            return state
-        except ValueError:
-            # If state is not recognized, raise error
-            self._logger.error(f"Unknown backpressure state from Journal: {state_str}")
-            raise TransportError(f"Unknown backpressure state from Journal: {state_str}") from None
+        # Parse and validate response
+        return parse_backpressure_response(response, self._logger)

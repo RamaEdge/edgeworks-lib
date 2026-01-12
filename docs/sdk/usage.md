@@ -183,6 +183,34 @@ transport = HTTPTransport(
 **Note:** When `require_cert=True`, the SDK will refuse to start without valid certificates.
 When `require_cert=False` (default), certificates are optional and the SDK will work without them.
 
+### ServiceAccount Token Authentication
+
+The SDK automatically supports Kubernetes ServiceAccount token authentication. When running in a Kubernetes environment, the SDK will automatically read the ServiceAccount token from the standard mount point (`/var/run/secrets/kubernetes.io/serviceaccount/token`) and include it as a Bearer token in the `Authorization` header for all HTTP requests.
+
+**Automatic Behavior:**
+- The SDK automatically reads the ServiceAccount token on first use
+- The token is cached for the lifetime of the transport instance
+- The token is included in all HTTP requests (`append()` and `get_backpressure_state()`)
+- If the token is not available (e.g., running outside Kubernetes), the SDK continues to work without it
+
+**No Configuration Required:**
+```python
+# ServiceAccount token is automatically used if available
+transport = HTTPTransport(url="https://journal:8080")
+client = JournalClient(transport=transport)
+
+# Token is automatically included in requests
+result = client.append(event)
+```
+
+**Behavior:**
+- If the token exists at the standard Kubernetes mount point, it is automatically loaded and used
+- If the token does not exist (e.g., running outside Kubernetes), the SDK works without it
+- Token reading errors are logged as warnings but do not prevent the SDK from functioning
+- The token is cached after first read to avoid repeated file I/O
+
+This enables seamless authentication in Kubernetes environments without requiring explicit configuration.
+
 ---
 
 ## Appending Events

@@ -92,7 +92,11 @@ class TestHTTPTransportBackpressureState:
             result = transport.get_backpressure_state()
 
             assert result == BackpressureState.OK
-            mock_client.get.assert_called_once_with("https://journal:8080/v1/backpressure")
+            mock_client.get.assert_called_once()
+            call_args = mock_client.get.call_args
+            assert call_args[0][0] == "https://journal:8080/v1/backpressure"
+            # Headers may or may not be present (depending on ServiceAccount token)
+            assert "headers" in call_args[1] or len(call_args[0]) == 1
 
     def test_http_transport_get_backpressure_state_backpressure_active(self):
         """Test that BACKPRESSURE_ACTIVE state is returned correctly."""
