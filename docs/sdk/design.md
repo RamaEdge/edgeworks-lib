@@ -270,3 +270,12 @@ If an adapter developer can accidentally:
 then the SDK has failed.
 
 Boring, strict, and predictable beats clever every time.
+
+---
+
+## Anti-Patterns
+
+For detailed documentation on forbidden behaviors and what to avoid, see [Anti-Patterns](./anti-patterns.md). This includes:
+- Broker publishing (forbidden)
+- Silent drops (forbidden)
+- Local database "history" (forbidden)

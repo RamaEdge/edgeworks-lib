@@ -101,4 +101,5 @@ if state != BackpressureState.OK:
 - [Appending Events](./appending-events.md) - How to append events
 - [Error Handling](./appending-events.md#error-handling) - Understanding SDK errors
 - [Backpressure Handling](./backpressure.md) - Handling backpressure
+- [Anti-Patterns](./anti-patterns.md) - Forbidden behaviors and what to avoid
 - [Examples](./examples.md) - Code examples

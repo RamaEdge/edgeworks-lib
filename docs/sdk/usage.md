@@ -85,6 +85,7 @@ The SDK documentation is organized into focused guides:
 
 - **[How to Build an Adapter](./how-to-build-an-adapter.md)** - Step-by-step guide with templates and do's/don'ts
 - **[Best Practices](./best-practices.md)** - Recommended patterns and practices
+- **[Anti-Patterns](./anti-patterns.md)** - Forbidden behaviors and what to avoid
 - **[Code Examples](./examples.md)** - Complete adapter examples (OPC UA, Modbus, HTTP)
 
 ---
