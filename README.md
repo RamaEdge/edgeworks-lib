@@ -35,8 +35,10 @@ make test-go      # Run Go SDK tests
 ## Documentation
 
 - [Design Specification](docs/sdk/design.md) - Architecture and design decisions
+- [Usage Guide](docs/sdk/usage.md) - Quick start and usage examples
 - [Event Envelope Schema](spec/envelope.json) - JSON Schema for event envelopes
 - [Specifications](spec/README.md) - API contracts and behavioral specifications
+- [Examples](examples/README.md) - Sample adapter implementations
 
 ## Status
 

@@ -223,6 +223,8 @@ class JournalClient:
                 )
                 # Block and retry after interval
                 time.sleep(self._block_retry_interval)
+                # Reset append_start_time for accurate latency measurement on retry
+                append_start_time = time.time()
                 # Continue to retry (backpressure blocking is not bounded by max_retries)
                 continue
             except TransientError as e:
