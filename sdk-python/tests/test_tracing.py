@@ -2,8 +2,6 @@
 
 from unittest.mock import Mock, patch
 
-import pytest
-
 from edgeworks_sdk.helpers.tracing import extract_trace_context, inject_trace_context
 
 
@@ -206,45 +204,45 @@ class TestInjectTraceContext:
 
 
 class TestTraceContextIntegration:
-    """Integration tests for trace context with OpenTelemetry."""
+    """Integration tests for trace context with OpenTelemetry (mocked)."""
 
-    @pytest.mark.skipif(True, reason="Requires OpenTelemetry to be installed and configured")
-    def test_trace_context_with_real_opentelemetry(self):
-        """Test trace context extraction with real OpenTelemetry (if available).
+    def test_trace_context_extraction_and_injection_integration(self):
+        """Test trace context extraction and injection work together with mocked OpenTelemetry.
 
-        This test is skipped by default but can be run when OpenTelemetry
-        is properly configured in the test environment.
+        This test verifies the full flow: extract trace context from a mocked span,
+        then inject it into an event, ensuring the values match.
         """
-        from opentelemetry import trace
-        from opentelemetry.sdk.trace import TracerProvider
-        from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
+        # Mock span with valid context
+        mock_span = Mock()
+        mock_span_context = Mock()
+        mock_span_context.is_valid = True
+        # Use specific trace/span IDs for verification
+        mock_span_context.trace_id = 0x4BF92F3577B34DA6A3CE929D0E0E4736
+        mock_span_context.span_id = 0x00F067AA0BA902B7
+        mock_span_context.trace_flags = 0x01
+        mock_span.get_span_context.return_value = mock_span_context
 
-        # Set up a real tracer provider
-        tracer_provider = TracerProvider()
-        tracer_provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
-        trace.set_tracer_provider(tracer_provider)
+        # Expected values in lowercase hex format
+        expected_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+        expected_span_id = "00f067aa0ba902b7"
+        expected_trace_flags = "01"
 
-        tracer = trace.get_tracer(__name__)
-
-        # Create a span and extract trace context
-        with tracer.start_as_current_span("test-span") as span:
+        # Mock get_current_span to return our mock span
+        with patch("opentelemetry.trace.get_current_span", return_value=mock_span):
+            # Extract trace context
             trace_context = extract_trace_context()
             assert trace_context is not None
             assert "trace_id" in trace_context
             assert "span_id" in trace_context
             assert "trace_flags" in trace_context
 
-            # Verify trace_id matches span
-            span_context = span.get_span_context()
-            expected_trace_id = format(span_context.trace_id, "032x")
+            # Verify trace_id matches expected format
             assert trace_context["trace_id"] == expected_trace_id
 
-            # Verify span_id matches span
-            expected_span_id = format(span_context.span_id, "016x")
+            # Verify span_id matches expected format
             assert trace_context["span_id"] == expected_span_id
 
             # Verify trace_flags
-            expected_trace_flags = format(span_context.trace_flags, "02x")
             assert trace_context["trace_flags"] == expected_trace_flags
 
             # Test injection into event
@@ -259,6 +257,8 @@ class TestTraceContextIntegration:
                 "payload": {"temperature": 23.5},
             }
 
+            # inject_trace_context will call extract_trace_context internally
+            # which will use our mocked span
             inject_trace_context(event)
             assert "trace" in event
             assert event["trace"]["trace_id"] == expected_trace_id

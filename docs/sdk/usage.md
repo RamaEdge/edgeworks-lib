@@ -4,7 +4,39 @@ This guide explains how to use the EdgeWorks Adapter SDK in your adapters to app
 
 ## Quick Start
 
-### Basic Usage
+### Minimal Happy Path (< 20 lines)
+
+The simplest way to get started is using the convenience functions:
+
+```python
+from edgeworks_sdk import create_client, create_event
+
+# Create client with defaults (reads from environment variables)
+client = create_client()
+
+# Create and append an event
+event = create_event(
+    edge_id="edge-01",
+    device_id="device-123",
+    adapter_id="opcua-adapter",
+    interface="opcua",
+    event_type="telemetry",
+    payload={"temperature": 23.5}
+)
+
+result = client.append(event)
+print(f"Appended at offset {result.offset}")
+```
+
+**Environment Variables (optional):**
+- `EDGEWORKS_JOURNAL_URL`: Journal service URL (default: "http://localhost:8080")
+- `EDGEWORKS_ADAPTER_ID`: Adapter ID for logging
+- `EDGEWORKS_EDGE_ID`: Edge ID for logging
+- `EDGEWORKS_DEVICE_ID`: Device ID for logging
+
+### Basic Usage (Explicit Configuration)
+
+For more control, you can configure everything explicitly:
 
 ```python
 from edgeworks_sdk import JournalClient
