@@ -18,6 +18,7 @@ from edgeworks_sdk.config import (
     DEFAULT_TIMEOUT,
     DEFAULT_WRITE_TIMEOUT,
 )
+from edgeworks_sdk.core.exceptions import MisconfigError
 from edgeworks_sdk.core.transport import JournalTransport
 from edgeworks_sdk.helpers.auth import ServiceAccountTokenManager
 from edgeworks_sdk.helpers.certificates import CertificateError, validate_certificates
@@ -109,8 +110,9 @@ class HTTPTransport(JournalTransport):
                 (mTLS is optional by default).
 
         Raises:
-            CertificateError: If require_cert is True and certificates are missing,
-                invalid, or unreadable.
+            MisconfigError: If require_cert is True and certificates are missing,
+                invalid, or unreadable. This is a configuration error that must be
+                fixed before the SDK can operate.
 
         See docs/sdk/usage.md for detailed usage examples and configuration guidance.
         """
@@ -137,18 +139,20 @@ class HTTPTransport(JournalTransport):
             # Check for partial configuration after unpacking
             if (cert_path is None) != (key_path is None):
                 # One is None, the other is not - partial config
-                raise CertificateError(
+                raise MisconfigError(
                     "Both cert_path and key_path must be provided for mTLS. "
-                    "Provide both paths or neither."
+                    "Action: Provide both certificate and key paths, or neither. "
+                    "Partial certificate configuration is not supported."
                 )
         elif cert_path is not None and key_path is not None:
             # New API: use provided paths
             pass
         elif cert_path is not None or key_path is not None:
             # Partial certificate configuration - both must be provided
-            raise CertificateError(
+            raise MisconfigError(
                 "Both cert_path and key_path must be provided for mTLS. "
-                "Provide both paths or neither."
+                "Action: Provide both certificate and key paths, or neither. "
+                "Partial certificate configuration is not supported."
             )
         else:
             # No certificates provided
@@ -158,15 +162,17 @@ class HTTPTransport(JournalTransport):
         # Validate certificates if provided
         if require_cert and (cert_path is None or key_path is None):
             # Certificates are required but not provided
-            raise CertificateError(
+            raise MisconfigError(
                 "Client certificate and key paths are required for mTLS. "
-                "Set cert_path and key_path when creating HTTPTransport."
+                "Action: Set cert_path and key_path when creating HTTPTransport, "
+                "or ensure certificates are mounted from Kubernetes secrets."
             )
         if cert_path is not None and key_path is not None:
             try:
                 validate_certificates(cert_path, key_path)
             except CertificateError as e:
                 # Log error and re-raise - SDK refuses to start without valid identity
+                # CertificateError is a MisconfigError, so this will be raised as such
                 self._logger.error(f"Failed to validate client certificates: {e}")
                 raise
 

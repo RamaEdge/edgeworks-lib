@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from edgeworks_sdk.helpers.certificates import CertificateError
+from edgeworks_sdk.core.exceptions import MisconfigError
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.transports.http import HTTPTransport
 
@@ -154,7 +154,7 @@ class TestHTTPTransportInit:
 
     def test_http_transport_init_requires_cert_missing(self):
         """Test HTTPTransport raises error when certificates are required but missing."""
-        with pytest.raises(CertificateError, match="Client certificate and key paths are required"):
+        with pytest.raises(MisconfigError, match="Client certificate and key paths are required"):
             HTTPTransport(
                 url="https://journal:8080",
                 cert_path=None,
@@ -175,14 +175,14 @@ class TestHTTPTransportInit:
 
     def test_http_transport_init_partial_cert_config(self):
         """Test HTTPTransport raises error when only one certificate path is provided."""
-        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+        with pytest.raises(MisconfigError, match="Both cert_path and key_path must be provided"):
             HTTPTransport(
                 url="https://journal:8080",
                 cert_path="/path/to/cert.pem",
                 key_path=None,
             )
 
-        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+        with pytest.raises(MisconfigError, match="Both cert_path and key_path must be provided"):
             HTTPTransport(
                 url="https://journal:8080",
                 cert_path=None,
@@ -191,13 +191,13 @@ class TestHTTPTransportInit:
 
     def test_http_transport_init_cert_tuple_with_none(self):
         """Test HTTPTransport handles cert tuple with None values."""
-        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+        with pytest.raises(MisconfigError, match="Both cert_path and key_path must be provided"):
             HTTPTransport(
                 url="https://journal:8080",
                 cert=(None, "/path/to/key.pem"),
             )
 
-        with pytest.raises(CertificateError, match="Both cert_path and key_path must be provided"):
+        with pytest.raises(MisconfigError, match="Both cert_path and key_path must be provided"):
             HTTPTransport(
                 url="https://journal:8080",
                 cert=("/path/to/cert.pem", None),

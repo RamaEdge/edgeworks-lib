@@ -17,7 +17,7 @@ This guide provides complete code examples for common adapter patterns.
 ```python
 from edgeworks_sdk import JournalClient
 from edgeworks_sdk.transports import HTTPTransport
-from edgeworks_sdk.exceptions import JournalError, BackpressureError
+from edgeworks_sdk import JournalError, BackpressureError, MisconfigError
 import asyncio
 
 # Initialize SDK

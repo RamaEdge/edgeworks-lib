@@ -6,11 +6,19 @@ from pathlib import Path
 
 import pytest
 
+from edgeworks_sdk.core.exceptions import MisconfigError
 from edgeworks_sdk.helpers.certificates import CertificateError, validate_certificates
 
 
 class TestValidateCertificates:
     """Test certificate validation functionality."""
+
+    def test_certificate_error_is_misconfig_error(self):
+        """Test that CertificateError is a subclass of MisconfigError."""
+        assert issubclass(CertificateError, MisconfigError)
+        # Verify that raising CertificateError can be caught as MisconfigError
+        with pytest.raises(MisconfigError):
+            raise CertificateError("Test error")
 
     def test_validate_certificates_missing_both_paths(self):
         """Test validate_certificates() raises error when both paths are missing."""

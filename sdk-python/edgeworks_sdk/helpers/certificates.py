@@ -12,13 +12,24 @@ import logging
 import ssl
 from pathlib import Path
 
+from edgeworks_sdk.core.exceptions import MisconfigError
+
 logger = logging.getLogger(__name__)
 
 
-class CertificateError(Exception):
-    """Raised when certificate loading or validation fails."""
+class CertificateError(MisconfigError):
+    """Raised when certificate loading or validation fails.
 
-    pass
+    This is a configuration error that must be fixed before the SDK can operate.
+    Common causes:
+    - Certificate or key file not found
+    - Invalid certificate/key format
+    - Certificate and key don't match (not a pair)
+    - Files are not readable
+
+    Action: Verify certificate and key paths are correct, files exist and are
+    readable, and the certificate/key are a valid matching pair.
+    """
 
 
 def validate_certificates(cert_path: str, key_path: str) -> None:
@@ -43,7 +54,8 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
     if not cert_path or not key_path:
         raise CertificateError(
             "Client certificate and key paths are required for mTLS. "
-            "Set cert_path and key_path when creating HTTPTransport."
+            "Action: Set cert_path and key_path when creating HTTPTransport, "
+            "or ensure certificates are mounted from Kubernetes secrets."
         )
 
     # Check if certificate file exists and is readable
@@ -51,20 +63,28 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
     if not cert_file.exists():
         raise CertificateError(
             f"Client certificate file not found: {cert_path}. "
-            "The SDK refuses to start without valid identity configuration."
+            "Action: Verify the certificate file path is correct and the file exists. "
+            "If using Kubernetes, ensure the secret is mounted correctly."
         )
     if not cert_file.is_file():
-        raise CertificateError(f"Client certificate path is not a file: {cert_path}.")
+        raise CertificateError(
+            f"Client certificate path is not a file: {cert_path}. "
+            "Action: Verify the path points to a file, not a directory."
+        )
 
     # Check if key file exists and is readable
     key_file = Path(key_path)
     if not key_file.exists():
         raise CertificateError(
             f"Client private key file not found: {key_path}. "
-            "The SDK refuses to start without valid identity configuration."
+            "Action: Verify the key file path is correct and the file exists. "
+            "If using Kubernetes, ensure the secret is mounted correctly."
         )
     if not key_file.is_file():
-        raise CertificateError(f"Client private key path is not a file: {key_path}.")
+        raise CertificateError(
+            f"Client private key path is not a file: {key_path}. "
+            "Action: Verify the path points to a file, not a directory."
+        )
 
     # Validate certificate and key format and that they match
     try:
@@ -78,11 +98,14 @@ def validate_certificates(cert_path: str, key_path: str) -> None:
     except ssl.SSLError as e:
         raise CertificateError(
             f"Invalid certificate or key format, or they don't match: {e}. "
-            f"cert={cert_path}, key={key_path}"
+            f"cert={cert_path}, key={key_path}. "
+            "Action: Verify both files are valid PEM format and are a matching "
+            "certificate/key pair. Regenerate certificates if needed."
         ) from e
     except OSError as e:
         raise CertificateError(
-            f"Failed to read certificate files: {e}. cert={cert_path}, key={key_path}"
+            f"Failed to read certificate files: {e}. cert={cert_path}, key={key_path}. "
+            "Action: Check file permissions and ensure files are readable."
         ) from e
 
     logger.info(f"Validated client certificates: cert={cert_path}, key={key_path}")

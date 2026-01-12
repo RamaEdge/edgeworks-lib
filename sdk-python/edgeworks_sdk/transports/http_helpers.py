@@ -53,44 +53,74 @@ def handle_http_error(
             if status_code == 503:  # Service Unavailable
                 logger.warning(f"Journal unavailable: {status_code} - {error.response.text}")
                 raise BackpressureError(
-                    f"Journal unavailable: {status_code} - {error.response.text}"
+                    f"Journal unavailable: {status_code} - {error.response.text}. "
+                    "Action: Wait for Journal service to recover. Slow down or pause "
+                    "operations until backpressure clears."
                 ) from error
             logger.warning(
                 f"Journal service error (retryable): {status_code} - {error.response.text}"
             )
             raise TransientError(
-                f"Journal service error (retryable): {status_code} - {error.response.text}"
+                f"Journal service error (retryable): {status_code} - {error.response.text}. "
+                "Action: Retry the operation with exponential backoff using the same "
+                "idempotency key. If errors persist, check Journal service health."
             ) from error
         # 429 Too Many Requests indicates backpressure
         elif status_code == 429:
             logger.warning(f"Journal rate limited: {status_code} - {error.response.text}")
             raise BackpressureError(
-                f"Journal rate limited: {status_code} - {error.response.text}"
+                f"Journal rate limited: {status_code} - {error.response.text}. "
+                "Action: Reduce ingest rate using throttle_polling helper. Wait for "
+                "rate limit to clear before resuming normal operations."
             ) from error
         # 4xx errors are permanent (client errors, validation failures)
         else:
             logger.error(
                 f"Journal rejected {operation} (permanent): {status_code} - {error.response.text}"
             )
-            error_msg = (
-                f"Journal rejected {operation} (permanent): {status_code} - {error.response.text}"
-            )
             if use_transport_error_for_4xx:
+                error_msg = (
+                    f"Journal rejected {operation} (permanent): "
+                    f"{status_code} - {error.response.text}. "
+                    "Action: Check network connectivity and Journal service configuration. "
+                    "Verify the endpoint URL is correct."
+                )
                 raise TransportError(error_msg) from error
             else:
+                error_msg = (
+                    f"Journal rejected {operation} (permanent): "
+                    f"{status_code} - {error.response.text}. "
+                    "Action: Review the event/request format and fix validation issues. "
+                    "Check event schema matches spec/envelope.json, "
+                    "verify required fields are present, "
+                    "and ensure adapter_id, device_id, and edge_id are properly set. "
+                    "Do not retry without fixing the issue."
+                )
                 raise JournalError(error_msg) from error
     elif isinstance(error, (httpx.ConnectError, httpx.ConnectTimeout)):
         # Connection errors are transient
         logger.warning(f"Connection failed (retryable): {error}")
-        raise TransientError(f"Connection failed (retryable): {error}") from error
+        raise TransientError(
+            f"Connection failed (retryable): {error}. "
+            "Action: Check network connectivity and Journal service availability. "
+            "Retry with exponential backoff using the same idempotency key."
+        ) from error
     elif isinstance(error, httpx.TimeoutException):
         # Timeouts are transient
         logger.warning(f"Request timeout (retryable): {error}")
-        raise TransientError(f"Request timeout (retryable): {error}") from error
+        raise TransientError(
+            f"Request timeout (retryable): {error}. "
+            "Action: Retry the operation with exponential backoff. "
+            "If timeouts persist, check Journal service performance and network latency."
+        ) from error
     else:
         # Other HTTP errors are transient
         logger.warning(f"HTTP transport error (retryable): {error}")
-        raise TransientError(f"HTTP transport error (retryable): {error}") from error
+        raise TransientError(
+            f"HTTP transport error (retryable): {error}. "
+            "Action: Retry the operation with exponential backoff using the same "
+            "idempotency key. If errors persist, check Journal service health."
+        ) from error
 
 
 def parse_append_response(response: httpx.Response, logger: Any) -> AppendResult:
@@ -112,7 +142,11 @@ def parse_append_response(response: httpx.Response, logger: Any) -> AppendResult
     except json.JSONDecodeError as e:
         # Invalid JSON response is a transport error (should not happen)
         logger.error(f"Invalid JSON response from Journal: {e}")
-        raise TransportError(f"Invalid JSON response from Journal: {e}") from e
+        raise TransportError(
+            f"Invalid JSON response from Journal: {e}. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
+        ) from e
 
     # Validate response is a dictionary
     if not isinstance(data, dict):
@@ -120,7 +154,9 @@ def parse_append_response(response: httpx.Response, logger: Any) -> AppendResult
             f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
         )
         raise TransportError(
-            f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
+            f"Invalid response format from Journal: expected dict, got {type(data).__name__}. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
         )
 
     # Validate required fields - ensure we have a complete, durable acknowledgment
@@ -132,7 +168,9 @@ def parse_append_response(response: httpx.Response, logger: Any) -> AppendResult
         # Missing required fields means we don't have a durable ack
         logger.error(f"Invalid response format from Journal: missing required field '{e.args[0]}'")
         raise TransportError(
-            f"Invalid response format from Journal: missing required field '{e.args[0]}'"
+            f"Invalid response format from Journal: missing required field '{e.args[0]}'. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
         ) from e
 
     logger.debug(f"Event appended successfully at offset {offset}")
@@ -162,7 +200,11 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
         data = response.json()
     except (json.JSONDecodeError, ValueError) as e:
         logger.error(f"Invalid JSON response from Journal: {e}")
-        raise TransportError(f"Invalid JSON response from Journal: {e}") from e
+        raise TransportError(
+            f"Invalid JSON response from Journal: {e}. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
+        ) from e
 
     # Validate response is a dictionary
     if not isinstance(data, dict):
@@ -170,7 +212,9 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
             f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
         )
         raise TransportError(
-            f"Invalid response format from Journal: expected dict, got {type(data).__name__}"
+            f"Invalid response format from Journal: expected dict, got {type(data).__name__}. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
         )
 
     # Extract state from response
@@ -178,7 +222,9 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
     if not state_str or not isinstance(state_str, str):
         logger.error("Invalid response format from Journal: missing or invalid 'state' field")
         raise TransportError(
-            "Invalid response format from Journal: missing or invalid 'state' field"
+            "Invalid response format from Journal: missing or invalid 'state' field. "
+            "Action: This indicates a Journal service issue. Check Journal service logs. "
+            "Retry the operation after verifying Journal service is functioning correctly."
         )
 
     state_str = state_str.upper()
@@ -190,4 +236,8 @@ def parse_backpressure_response(response: httpx.Response, logger: Any) -> Backpr
     except ValueError:
         # If state is not recognized, raise error
         logger.error(f"Unknown backpressure state from Journal: {state_str}")
-        raise TransportError(f"Unknown backpressure state from Journal: {state_str}") from None
+        raise TransportError(
+            f"Unknown backpressure state from Journal: {state_str}. "
+            "Action: This indicates a Journal service version mismatch or service issue. "
+            "Check Journal service logs and verify SDK version compatibility."
+        ) from None

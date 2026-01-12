@@ -4,6 +4,7 @@ from edgeworks_sdk.core.client import JournalClient
 from edgeworks_sdk.core.exceptions import (
     BackpressureError,
     JournalError,
+    MisconfigError,
     PermanentError,
     SDKError,
     TransientError,
@@ -18,6 +19,7 @@ __all__ = [
     "TransportError",
     "TransientError",
     "PermanentError",
+    "MisconfigError",
     "JournalError",
     "BackpressureError",
 ]

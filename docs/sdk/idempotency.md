@@ -227,6 +227,7 @@ def append(
         ValidationError: If idempotency_key format is invalid
         TransientError: For retryable failures (network, timeout)
         PermanentError: For non-retryable failures (auth, schema)
+        MisconfigError: For configuration errors (missing certificates, invalid config)
     """
 ```
 

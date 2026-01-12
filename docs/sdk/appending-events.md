@@ -55,15 +55,17 @@ The SDK uses a clear error taxonomy to distinguish between different failure typ
 |-----------|-------------|---------------|
 | `TransientError` | Network errors, timeouts, 5xx server errors | Yes (with same idempotency key) |
 | `JournalError` | Validation errors, 4xx client errors | No (fix the issue first) |
+| `MisconfigError` | Configuration errors (missing/invalid certificates, invalid config) | No (fix configuration first) |
 | `BackpressureError` | Journal unavailable or under pressure (after timeout) | No (handle explicitly) |
 | `TransportError` | Other transport-level failures | Maybe (depends on context) |
 
 ### Handling Errors
 
 ```python
-from edgeworks_sdk.exceptions import (
+from edgeworks_sdk import (
     TransientError,
     JournalError,
+    MisconfigError,
     BackpressureError,
     TransportError,
 )
@@ -80,6 +82,11 @@ except JournalError as e:
     # Do NOT retry without fixing the issue
     logger.error(f"Permanent error: {e}")
     # Fix the event or configuration, then retry
+except MisconfigError as e:
+    # Configuration error (missing certificates, invalid config)
+    # Do NOT retry without fixing the configuration
+    logger.error(f"Configuration error: {e}")
+    # Fix the configuration (e.g., verify certificate paths, check env vars)
 except BackpressureError as e:
     # Journal is unavailable or under pressure
     # Handle backpressure explicitly (slow down, pause, emit health event)
