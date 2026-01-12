@@ -1,0 +1,319 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EdgeWorks SDK Contract Test Specification",
+  "description": "Language-agnostic test corpus for event append behaviors. All SDK bindings must pass these identical scenarios.",
+  "version": "1.0",
+  "test_suites": [
+    {
+      "name": "basic_append",
+      "description": "Basic append operations",
+      "tests": [
+        {
+          "name": "append_success",
+          "description": "Append a valid event and receive success response",
+          "setup": {
+            "backpressure_state": "OK"
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              }
+            }
+          },
+          "expect": {
+            "result_type": "AppendResult",
+            "result_fields": {
+              "offset": {
+                "type": "integer",
+                "min": 0
+              },
+              "ingested_ts": {
+                "type": "string",
+                "format": "iso8601"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["success", "accepted"]
+              }
+            }
+          }
+        },
+        {
+          "name": "append_with_trace_context",
+          "description": "Append event with trace context",
+          "setup": {
+            "backpressure_state": "OK"
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              },
+              "trace": {
+                "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+                "span_id": "00f067aa0ba902b7",
+                "trace_flags": "01"
+              }
+            }
+          },
+          "expect": {
+            "result_type": "AppendResult",
+            "result_fields": {
+              "offset": {
+                "type": "integer",
+                "min": 0
+              },
+              "ingested_ts": {
+                "type": "string",
+                "format": "iso8601"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["success", "accepted"]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "idempotency",
+      "description": "Idempotency key behavior",
+      "tests": [
+        {
+          "name": "idempotent_append_same_key",
+          "description": "Appending with same idempotency key returns same result",
+          "setup": {
+            "backpressure_state": "OK"
+          },
+          "actions": [
+            {
+              "operation": "append",
+              "event": {
+                "edge_id": "edge-01",
+                "device_id": "device-123",
+                "adapter_id": "test-adapter",
+                "interface": "test",
+                "event_type": "telemetry",
+                "schema_version": "1.0",
+                "observed_ts": "2026-01-08T10:15:30.123Z",
+                "payload": {
+                  "temperature": 23.5
+                }
+              },
+              "idempotency_key": "test-key-123"
+            },
+            {
+              "operation": "append",
+              "event": {
+                "edge_id": "edge-01",
+                "device_id": "device-123",
+                "adapter_id": "test-adapter",
+                "interface": "test",
+                "event_type": "telemetry",
+                "schema_version": "1.0",
+                "observed_ts": "2026-01-08T10:15:30.123Z",
+                "payload": {
+                  "temperature": 23.5
+                }
+              },
+              "idempotency_key": "test-key-123"
+            }
+          ],
+          "expect": {
+            "results_equal": true,
+            "same_offset": true,
+            "same_ingested_ts": true
+          }
+        },
+        {
+          "name": "idempotent_append_different_key",
+          "description": "Appending with different idempotency key creates new event",
+          "setup": {
+            "backpressure_state": "OK"
+          },
+          "actions": [
+            {
+              "operation": "append",
+              "event": {
+                "edge_id": "edge-01",
+                "device_id": "device-123",
+                "adapter_id": "test-adapter",
+                "interface": "test",
+                "event_type": "telemetry",
+                "schema_version": "1.0",
+                "observed_ts": "2026-01-08T10:15:30.123Z",
+                "payload": {
+                  "temperature": 23.5
+                }
+              },
+              "idempotency_key": "test-key-123"
+            },
+            {
+              "operation": "append",
+              "event": {
+                "edge_id": "edge-01",
+                "device_id": "device-123",
+                "adapter_id": "test-adapter",
+                "interface": "test",
+                "event_type": "telemetry",
+                "schema_version": "1.0",
+                "observed_ts": "2026-01-08T10:15:31.456Z",
+                "payload": {
+                  "temperature": 24.0
+                }
+              },
+              "idempotency_key": "test-key-456"
+            }
+          ],
+          "expect": {
+            "results_equal": false,
+            "offset_increasing": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "backpressure",
+      "description": "Backpressure handling behavior",
+      "tests": [
+        {
+          "name": "backpressure_blocks_then_succeeds",
+          "description": "Append blocks when backpressure is active, then succeeds when it clears",
+          "setup": {
+            "backpressure_sequence": ["JOURNAL_UNAVAILABLE", "OK"],
+            "backpressure_clear_after_checks": 2
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              }
+            }
+          },
+          "expect": {
+            "result_type": "AppendResult",
+            "blocks": true,
+            "eventually_succeeds": true
+          }
+        },
+        {
+          "name": "backpressure_timeout_raises_error",
+          "description": "Append raises BackpressureError when blocking timeout is reached",
+          "setup": {
+            "backpressure_state": "DISK_PRESSURE",
+            "max_block_time": 0.1
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              }
+            }
+          },
+          "expect": {
+            "raises_error": true,
+            "error_type": "BackpressureError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "error_handling",
+      "description": "Error handling and retry behavior",
+      "tests": [
+        {
+          "name": "transient_error_retries_then_succeeds",
+          "description": "Transient error is retried and eventually succeeds",
+          "setup": {
+            "backpressure_state": "OK",
+            "transport_errors": ["TransientError", "AppendResult"],
+            "max_retries": 2
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              }
+            },
+            "idempotency_key": "retry-test-key"
+          },
+          "expect": {
+            "result_type": "AppendResult",
+            "retries_occurred": true,
+            "idempotency_key_preserved": true
+          }
+        },
+        {
+          "name": "permanent_error_no_retry",
+          "description": "Permanent error is not retried",
+          "setup": {
+            "backpressure_state": "OK",
+            "transport_errors": ["JournalError"]
+          },
+          "action": {
+            "operation": "append",
+            "event": {
+              "edge_id": "edge-01",
+              "device_id": "device-123",
+              "adapter_id": "test-adapter",
+              "interface": "test",
+              "event_type": "telemetry",
+              "schema_version": "1.0",
+              "observed_ts": "2026-01-08T10:15:30.123Z",
+              "payload": {
+                "temperature": 23.5
+              }
+            }
+          },
+          "expect": {
+            "raises_error": true,
+            "error_type": "JournalError",
+            "no_retry": true
+          }
+        }
+      ]
+    }
+  ]
+}

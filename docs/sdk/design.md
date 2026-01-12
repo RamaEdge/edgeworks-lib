@@ -236,6 +236,18 @@ Planned bindings:
 
 All bindings must preserve identical semantics.
 
+### Contract Test Suite
+
+A language-agnostic contract test suite is provided in `contract-tests/test-spec.json` that defines test scenarios for core SDK behaviors. All SDK bindings must pass these identical scenarios to ensure consistent behavior across implementations.
+
+The contract tests cover:
+- Basic append operations
+- Idempotency key handling
+- Backpressure behavior
+- Error handling and retries
+
+See `contract-tests/README.md` for details on running and extending the contract tests.
+
 ---
 
 ## Versioning & Compatibility

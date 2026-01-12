@@ -51,8 +51,9 @@ class TestCreateClient:
     def test_create_client_with_certificates(self):
         """Test creating client with mTLS certificates."""
         # Mock certificate validation and httpx.Client to avoid file system dependency
-        with patch("edgeworks_sdk.transports.http.validate_certificates"), patch(
-            "edgeworks_sdk.transports.http.httpx.Client"
+        with (
+            patch("edgeworks_sdk.transports.http.validate_certificates"),
+            patch("edgeworks_sdk.transports.http.httpx.Client"),
         ):
             client = create_client(
                 journal_url="https://journal:8080",
@@ -67,8 +68,9 @@ class TestCreateClient:
     def test_create_client_with_ca_from_env(self):
         """Test creating client with CA path from environment variable."""
         # Mock httpx.Client to avoid file system dependency
-        with patch("edgeworks_sdk.transports.http.httpx.Client"), patch.dict(
-            os.environ, {"EDGEWORKS_CA_PATH": "/path/to/ca.pem"}
+        with (
+            patch("edgeworks_sdk.transports.http.httpx.Client"),
+            patch.dict(os.environ, {"EDGEWORKS_CA_PATH": "/path/to/ca.pem"}),
         ):
             client = create_client()
             # When EDGEWORKS_CA_PATH is set, verify should use that path
