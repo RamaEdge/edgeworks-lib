@@ -35,7 +35,7 @@ class JournalClient:
 
     Example:
         >>> from edgeworks_sdk import JournalClient
-        >>> from edgeworks_sdk.transport import HTTPTransport
+        >>> from edgeworks_sdk.transports import HTTPTransport
         >>>
         >>> transport = HTTPTransport(url="https://journal:8080")
         >>> client = JournalClient(transport=transport)
@@ -152,6 +152,8 @@ class JournalClient:
         )
 
         # Check backpressure state and block if necessary
+        # Use a single timer for the entire blocking duration to ensure
+        # we don't exceed max_block_time across initial check and append attempts
         start_time = time.time()
         metrics = get_metrics()
         while True:
@@ -202,7 +204,8 @@ class JournalClient:
             except BackpressureError as e:
                 # Backpressure detected during append (state may have changed)
                 # Block and retry until max_block_time is reached
-                elapsed = time.time() - append_start_time
+                # Use start_time (not append_start_time) to track total blocking duration
+                elapsed = time.time() - start_time
                 if elapsed >= self._max_block_time:
                     logger.error(
                         f"Journal backpressure persisted for {elapsed:.1f}s "
