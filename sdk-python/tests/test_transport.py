@@ -4,6 +4,7 @@ import pytest
 
 from edgeworks_sdk.core.transport import JournalTransport
 from edgeworks_sdk.models.append_result import AppendResult
+from edgeworks_sdk.models.backpressure import BackpressureState
 
 
 class TestJournalTransport:
@@ -33,8 +34,6 @@ class TestJournalTransport:
                 )
 
             def get_backpressure_state(self):
-                from edgeworks_sdk.backpressure import BackpressureState
-
                 return BackpressureState.OK
 
         transport = MockTransport()

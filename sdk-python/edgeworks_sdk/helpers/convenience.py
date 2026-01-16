@@ -6,10 +6,10 @@ with minimal boilerplate, making the "happy path" as simple as possible.
 
 import os
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.core.client import JournalClient
+from edgeworks_sdk.transports.http import HTTPTransport
 
 
 def create_client(
@@ -21,7 +21,7 @@ def create_client(
     edge_id: str | None = None,
     device_id: str | None = None,
     adapter_id: str | None = None,
-) -> "JournalClient":
+) -> JournalClient:
     """Create a JournalClient with sensible defaults.
 
     This is a convenience function that creates a ready-to-use client with
@@ -74,10 +74,6 @@ def create_client(
         ...     adapter_id="my-adapter"
         ... )
     """
-    # Import here to avoid circular import
-    from edgeworks_sdk.core.client import JournalClient
-    from edgeworks_sdk.transports.http import HTTPTransport
-
     # Read from environment variables if not explicitly provided
     if journal_url is None:
         journal_url = os.getenv("EDGEWORKS_JOURNAL_URL", "http://localhost:8080")

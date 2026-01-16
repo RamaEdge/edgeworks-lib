@@ -2,6 +2,7 @@
 
 from unittest.mock import patch
 
+from edgeworks_sdk.helpers import metrics as metrics_module
 from edgeworks_sdk.helpers.metrics import SDKMetrics, get_metrics
 from edgeworks_sdk.models.backpressure import BackpressureState
 
@@ -71,8 +72,6 @@ class TestSDKMetrics:
         metrics = SDKMetrics()
 
         # Import the actual gauge_values dict to verify it's updated
-        from edgeworks_sdk.helpers import metrics as metrics_module
-
         # Clear any existing state and test
         with patch.object(metrics_module, "_gauge_lock"):
             metrics_module._gauge_values.clear()
@@ -84,8 +83,6 @@ class TestSDKMetrics:
         metrics = SDKMetrics()
 
         # Import the actual gauge_values dict to verify it's updated
-        from edgeworks_sdk.helpers import metrics as metrics_module
-
         # Test all non-OK states should set gauge to 1
         with patch.object(metrics_module, "_gauge_lock"):
             metrics_module._gauge_values.clear()

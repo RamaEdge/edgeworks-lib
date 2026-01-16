@@ -1,5 +1,6 @@
 """Tests for HTTP transport error handling."""
 
+import json
 from unittest.mock import Mock, patch
 
 import httpx
@@ -11,6 +12,7 @@ from edgeworks_sdk.core.exceptions import (
     TransientError,
     TransportError,
 )
+from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.transports.http import HTTPTransport
 
 
@@ -304,8 +306,6 @@ class TestHTTPTransportResponseErrors:
 
     def test_http_transport_append_invalid_json_response(self):
         """Test that invalid JSON response raises TransportError."""
-        import json
-
         event = {
             "edge_id": "edge-01",
             "device_id": "device-123",
@@ -388,8 +388,6 @@ class TestHTTPTransportRetrySemantics:
                 transport.append(event, idempotency_key=idempotency_key)
 
             # Retry with same idempotency key succeeds
-            from edgeworks_sdk.models.append_result import AppendResult
-
             result = transport.append(event, idempotency_key=idempotency_key)
             assert isinstance(result, AppendResult)
             assert result.offset == 42

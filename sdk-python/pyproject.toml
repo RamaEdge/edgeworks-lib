@@ -46,6 +46,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP"]
+extend-select = ["PLC0415"]
 ignore = []
 
 [tool.pytest.ini_options]

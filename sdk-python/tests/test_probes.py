@@ -1,5 +1,6 @@
 """Tests for HTTP probes module."""
 
+import http.client
 import time
 from unittest.mock import MagicMock, patch
 
@@ -295,8 +296,6 @@ class TestProbesServer:
         time.sleep(0.2)  # Give server time to start
 
         try:
-            import http.client
-
             # Get the actual port from the server
             port = server._server.server_address[1]
             conn = http.client.HTTPConnection("localhost", port, timeout=1)
@@ -316,8 +315,6 @@ class TestProbesServer:
         time.sleep(0.2)  # Give server time to start
 
         try:
-            import http.client
-
             port = server._server.server_address[1]
             conn = http.client.HTTPConnection("localhost", port, timeout=1)
             conn.request("GET", "/readyz")
@@ -338,8 +335,6 @@ class TestProbesServer:
         time.sleep(0.2)
 
         try:
-            import http.client
-
             port = server._server.server_address[1]
 
             # Mock client to return OK

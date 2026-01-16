@@ -13,6 +13,7 @@ from edgeworks_sdk.core.exceptions import (
 )
 from edgeworks_sdk.core.transport import JournalTransport
 from edgeworks_sdk.helpers.health import emit_health_event
+from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
 from edgeworks_sdk.models.append_result import AppendResult
 from edgeworks_sdk.models.backpressure import BackpressureState
 
@@ -343,8 +344,6 @@ class TestEmitHealthEvent:
 
         client = JournalClient(transport=mock_transport)
 
-        from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
-
         with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
             mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)
             mock_datetime.side_effect = lambda *args, **kw: datetime(*args, **kw)
@@ -374,8 +373,6 @@ class TestEmitHealthEvent:
         )
 
         client = JournalClient(transport=mock_transport)
-
-        from edgeworks_sdk.helpers.health_taxonomy import HealthReason, HealthState
 
         with patch("time.sleep"), patch("edgeworks_sdk.helpers.health.datetime") as mock_datetime:
             mock_datetime.now.return_value = datetime(2026, 1, 8, 10, 15, 30, 123000, tzinfo=UTC)

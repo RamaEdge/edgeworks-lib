@@ -1,6 +1,7 @@
 """Tests for certificate validation and mTLS client support."""
 
 import os
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -79,8 +80,6 @@ class TestValidateCertificates:
             # Then use a different key that doesn't match
             try:
                 # Try to create a valid cert/key pair using openssl if available
-                import subprocess
-
                 subprocess.run(
                     [
                         "openssl",
@@ -131,8 +130,6 @@ class TestValidateCertificates:
 
             try:
                 # Generate a valid self-signed certificate and key
-                import subprocess
-
                 subprocess.run(
                     [
                         "openssl",

@@ -12,6 +12,11 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+try:
+    from opentelemetry import trace as otel_trace
+except ImportError:
+    otel_trace = None
+
 
 def extract_trace_context() -> dict[str, str] | None:
     """Extract W3C Trace Context from the current OpenTelemetry span.
@@ -33,10 +38,13 @@ def extract_trace_context() -> dict[str, str] | None:
         ...     event["trace"] = trace
     """
     try:
-        from opentelemetry import trace
+        if otel_trace is None:
+            # OpenTelemetry not available, return None
+            logger.debug("OpenTelemetry not available, skipping trace context extraction")
+            return None
 
         # Get the current span from the active context
-        span = trace.get_current_span()
+        span = otel_trace.get_current_span()
         if span is None:
             # No active span, return None (trace context is optional)
             return None
@@ -62,10 +70,6 @@ def extract_trace_context() -> dict[str, str] | None:
             "span_id": span_id,
             "trace_flags": trace_flags,
         }
-    except ImportError:
-        # OpenTelemetry not available, return None
-        logger.debug("OpenTelemetry not available, skipping trace context extraction")
-        return None
     except Exception as e:
         # Never fail on trace extraction - log and continue
         logger.debug(f"Failed to extract trace context: {e}")
