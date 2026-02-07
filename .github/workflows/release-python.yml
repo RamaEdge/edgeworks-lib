@@ -1,0 +1,79 @@
+# Build and test on PR; publish (GitHub Release + GitHub Packages) only on tag push.
+# Version is derived from the tag via setuptools-scm (see sdk-python/pyproject.toml).
+
+name: Python SDK
+
+on:
+  pull_request:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build-test:
+    if: github.event_name == 'pull_request'
+    runs-on: arc-runner-set
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and package (editable + dev)
+        run: |
+          python -m pip install --upgrade pip build setuptools wheel
+          pip install -e ./sdk-python[dev]
+
+      - name: Run tests
+        run: pytest sdk-python/tests -v
+
+      - name: Build sdist and wheel
+        run: |
+          cd sdk-python && python -m build --outdir dist
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: arc-runner-set
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build deps and build
+        run: |
+          python -m pip install --upgrade pip build setuptools wheel
+          pip install -e ./sdk-python
+          cd sdk-python && python -m build --outdir dist
+
+      - name: Create GitHub Release and upload artifacts
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            sdk-python/dist/*.whl
+            sdk-python/dist/*.tar.gz
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to GitHub Packages
+        run: |
+          pip install twine
+          twine upload --repository-url "https://upload.pypi.packages.github.com/${{ github.repository }}/" sdk-python/dist/*
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.GITHUB_TOKEN }}

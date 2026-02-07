@@ -4,10 +4,10 @@ This module defines standardized health states and reasons for health events.
 Adapters should use these constants to ensure consistent health reporting.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 
-class HealthState(str, Enum):
+class HealthState(StrEnum):
     """Standardized health states for adapters and systems.
 
     Health states represent the overall operational status:
@@ -23,7 +23,7 @@ class HealthState(str, Enum):
     ERROR = "error"
 
 
-class HealthReason(str, Enum):
+class HealthReason(StrEnum):
     """Standardized health reasons mapped to health states.
 
     Health reasons provide context for why a particular health state is reported.

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=68.0", "setuptools-scm>=8.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "edgeworks-sdk"
-version = "0.1.0"
+dynamic = ["version"]
 description = "EdgeWorks Adapter SDK for Python"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,6 +30,10 @@ dev = [
     "pytest-cov>=4.1.0",
     "ruff>=0.1.0",
 ]
+
+[tool.setuptools_scm]
+root = ".."
+version_scheme = "guess-next-dev"
 
 [tool.setuptools]
 packages = [

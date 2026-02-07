@@ -5,10 +5,10 @@ determine the current state of the Event Journal and adjust their behavior
 accordingly.
 """
 
-from enum import Enum
+from enum import StrEnum
 
 
-class BackpressureState(str, Enum):
+class BackpressureState(StrEnum):
     """Backpressure state values for the Event Journal.
 
     Adapters can query the current backpressure state to determine if they

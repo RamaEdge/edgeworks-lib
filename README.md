@@ -14,6 +14,23 @@ edgeworks-sdk/
 └── Makefile           # Build, lint, and test pipelines
 ```
 
+## Install (Python SDK)
+
+Install the Python SDK from a GitHub Release or from the repo:
+
+```bash
+# From a specific release asset (wheel) — replace v0.1.0 with the desired release tag
+pip install https://github.com/RamaEdge/edgeworks-sdk/releases/download/v0.1.0/edgeworks_sdk-0.1.0-py3-none-any.whl
+
+# From a git tag (no pre-built artifact needed)
+pip install "edgeworks-sdk @ git+https://github.com/RamaEdge/edgeworks-sdk@v0.1.0"
+
+# From GitHub Packages (after setting GITHUB_TOKEN for auth)
+pip install edgeworks-sdk --index-url https://__token__:${GITHUB_TOKEN}@pypi.packages.github.com/RamaEdge/
+```
+
+Replace `v0.1.0` (and the wheel filename version) with the release tag you need. For GitHub Packages, use a [personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/creating-a-personal-access-token) with `read:packages` scope and set `GITHUB_TOKEN` in your environment or CI.
+
 ## Quick Start
 
 ### Build and Test

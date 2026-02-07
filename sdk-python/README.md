@@ -133,6 +133,24 @@ elif state == BackpressureState.DISK_PRESSURE:
 
 ## Installation
 
+**From a GitHub Release or git tag (recommended for consumers):**
+
+```bash
+# From a specific release wheel — replace v0.1.0 and the version in the filename with your desired release
+pip install https://github.com/RamaEdge/edgeworks-sdk/releases/download/v0.1.0/edgeworks_sdk-0.1.0-py3-none-any.whl
+
+# From a git tag
+pip install "edgeworks-sdk @ git+https://github.com/RamaEdge/edgeworks-sdk@v0.1.0"
+```
+
+**From GitHub Packages** (use a token with `read:packages`; set `GITHUB_TOKEN` in env or CI):
+
+```bash
+pip install edgeworks-sdk --index-url https://__token__:${GITHUB_TOKEN}@pypi.packages.github.com/RamaEdge/
+```
+
+**Editable install for development:**
+
 ```bash
 cd sdk-python
 pip install -e .
