@@ -61,7 +61,7 @@ jobs:
           cd sdk-python && python -m build --outdir dist
 
       - name: Create GitHub Release and upload artifacts
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             sdk-python/dist/*.whl
